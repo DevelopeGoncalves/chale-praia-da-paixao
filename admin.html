@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Painel · Chalés Praia da Paixão</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lobster+Two:wght@700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/admin.css" />
+</head>
+<body class="adm">
+
+<!-- LOGIN -->
+<section id="loginView" class="login-view">
+  <form class="login-card" id="loginForm">
+    <img src="assets/logo.png" alt="Chalés Praia da Paixão" />
+    <h1>Painel de reservas</h1>
+    <div id="loginMsg"></div>
+    <div class="field"><label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required /></div>
+    <div class="field"><label for="lPass">Senha</label><input id="lPass" type="password" autocomplete="current-password" required /></div>
+    <button class="btn btn-sun" style="width:100%" id="lBtn">Entrar</button>
+    <p class="hint" id="demoHint" hidden style="margin-top:12px;text-align:center"><b>Modo demonstração:</b> use qualquer e-mail e a senha <code>demo123</code>.</p>
+    <p style="margin-top:14px;text-align:center"><a href="index.html" class="hint">← Voltar ao site</a></p>
+  </form>
+</section>
+
+<!-- APP -->
+<div id="appView" hidden>
+  <header class="adm-top">
+    <div class="adm-bar">
+      <a class="adm-brand" href="index.html" title="Ver site"><img src="assets/logo-small.png" alt="" /><span>Painel</span></a>
+      <nav class="tabs" id="tabs">
+        <button data-tab="painel" class="on"></button>
+        <button data-tab="reservas"></button>
+        <button data-tab="calendario"></button>
+        <button data-tab="chales"></button>
+      </nav>
+      <div class="adm-user"><span id="userEmail"></span><button class="btn btn-ghost btn-sm" id="logoutBtn"></button></div>
+    </div>
+  </header>
+  <div class="demo-bar" id="demoBar" hidden>Modo demonstração — dados salvos só neste navegador. <button id="resetDemo">Restaurar exemplos</button></div>
+
+  <main class="adm-main">
+    <section id="tab-painel"></section>
+    <section id="tab-reservas" hidden></section>
+    <section id="tab-calendario" hidden></section>
+    <section id="tab-chales" hidden></section>
+  </main>
+</div>
+
+<div class="modal-bg" id="modalBg" role="dialog" aria-modal="true"><div class="modal" id="modal"></div></div>
+
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

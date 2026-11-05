@@ -1,0 +1,261 @@
+// Camada de dados: Firebase (Firestore + Auth) ou MODO DEMO (localStorage)
+//
+// Coleções no Firestore:
+//   chales/{id}      -> cadastro dos chalés (leitura pública)
+//   reservas/{id}    -> dados completos do hóspede (SÓ o admin lê)
+//   ocupacao/{id}    -> só datas + status (leitura pública, usada no calendário do site)
+//                       (mesmo id da reserva)
+//   admins/{uid}     -> quem pode acessar o painel (criado manualmente no console)
+
+import { firebaseConfig } from "./config.js";
+import { addDays, eachNight, findConflict, iso, today } from "./utils.js";
+
+export const isDemo = !firebaseConfig.apiKey;
+
+let fs, au, db, auth;
+if (!isDemo) {
+  const V = "10.14.1";
+  const base = `https://www.gstatic.com/firebasejs/${V}`;
+  const [appMod, fsMod, auMod] = await Promise.all([
+    import(`${base}/firebase-app.js`),
+    import(`${base}/firebase-firestore.js`),
+    import(`${base}/firebase-auth.js`),
+  ]);
+  const app = appMod.initializeApp(firebaseConfig);
+  fs = fsMod;
+  au = auMod;
+  db = fs.getFirestore(app);
+  auth = au.getAuth(app);
+}
+
+const ocupDoc = (r) => ({ chaleId: r.chaleId, checkIn: r.checkIn, checkOut: r.checkOut, status: r.status });
+
+// ---------------------------------------------------------------- DEMO
+const LS = {
+  get: (k, d) => {
+    try {
+      return JSON.parse(localStorage.getItem("cpp_" + k)) ?? d;
+    } catch {
+      return d;
+    }
+  },
+  set: (k, v) => localStorage.setItem("cpp_" + k, JSON.stringify(v)),
+};
+const uid = () => "d" + Math.random().toString(36).slice(2, 10);
+const demoListeners = new Set();
+const demoNotify = () => demoListeners.forEach((f) => f());
+// no modo demo, reservas feitas em outra aba aparecem no painel
+window.addEventListener("storage", (e) => e.key === "cpp_reservas" && demoNotify());
+
+function demoSeed() {
+  if (LS.get("seeded", false)) return;
+  // Nomes de EXEMPLO — troque pelos nomes reais no painel admin (aba Chalés)
+  const chales = [
+    { id: "c1", nome: "Chalé Coqueiro", descricao: "Varanda com rede e vista para o mar. Ideal para casais, com cama queen, ar-condicionado e cozinha compacta.", capacidade: 2, quartos: 1, preco: 380, fotos: [], comodidades: ["Vista para o mar", "Varanda com rede", "Ar-condicionado", "Wi-Fi", "Cozinha compacta"], ativo: true, ordem: 1 },
+    { id: "c2", nome: "Chalé Hibisco", descricao: "Espaçoso e aconchegante, perfeito para a família. Dois quartos, sala integrada e varanda ampla.", capacidade: 5, quartos: 2, preco: 590, fotos: [], comodidades: ["2 quartos", "Varanda ampla", "Ar-condicionado", "Wi-Fi", "Churrasqueira"], ativo: true, ordem: 2 },
+    { id: "c3", nome: "Chalé Pôr do Sol", descricao: "O melhor lugar para ver o sol se pôr no mar. Loft com mezanino, deck privativo e rede.", capacidade: 4, quartos: 1, preco: 480, fotos: [], comodidades: ["Deck privativo", "Mezanino", "Ar-condicionado", "Wi-Fi"], ativo: true, ordem: 3 },
+  ];
+  const t = today();
+  const mk = (chaleId, chaleNome, a, b, nome, tel, status, preco) => ({
+    id: uid(), chaleId, chaleNome, checkIn: addDays(t, a), checkOut: addDays(t, b), noites: b - a, hospedes: 2,
+    nome, telefone: tel, email: "", obs: "", total: (b - a) * preco, status, origem: "site", criadoEm: new Date().toISOString(),
+  });
+  LS.set("chales", chales);
+  LS.set("reservas", [
+    mk("c1", "Chalé Coqueiro", 3, 6, "Maria Souza (exemplo)", "(11) 98888-1111", "confirmada", 380),
+    mk("c2", "Chalé Hibisco", 8, 12, "João Pereira (exemplo)", "(21) 97777-2222", "pendente", 590),
+    mk("c3", "Chalé Pôr do Sol", 0, 2, "Ana Lima (exemplo)", "(31) 96666-3333", "confirmada", 480),
+  ]);
+  LS.set("seeded", true);
+}
+if (isDemo) demoSeed();
+
+// ---------------------------------------------------------------- CHALÉS
+export async function listChales({ onlyActive = false } = {}) {
+  let list;
+  if (isDemo) list = LS.get("chales", []);
+  else {
+    const snap = await fs.getDocs(fs.collection(db, "chales"));
+    list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  }
+  if (onlyActive) list = list.filter((c) => c.ativo !== false);
+  return list.sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99) || a.nome.localeCompare(b.nome));
+}
+
+export async function saveChale(c) {
+  const data = {
+    nome: c.nome, descricao: c.descricao || "", capacidade: Number(c.capacidade) || 2, quartos: Number(c.quartos) || 1,
+    preco: Number(c.preco) || 0, fotos: c.fotos || [], comodidades: c.comodidades || [], ativo: c.ativo !== false, ordem: Number(c.ordem) || 99,
+  };
+  if (isDemo) {
+    const list = LS.get("chales", []);
+    const id = c.id || uid();
+    const i = list.findIndex((x) => x.id === id);
+    if (i >= 0) list[i] = { id, ...data };
+    else list.push({ id, ...data });
+    LS.set("chales", list);
+    return id;
+  }
+  const ref = c.id ? fs.doc(db, "chales", c.id) : fs.doc(fs.collection(db, "chales"));
+  await fs.setDoc(ref, data);
+  return ref.id;
+}
+
+export async function deleteChale(id) {
+  if (isDemo) return LS.set("chales", LS.get("chales", []).filter((c) => c.id !== id));
+  await fs.deleteDoc(fs.doc(db, "chales", id));
+}
+
+// ---------------------------------------------------------------- OCUPAÇÃO / RESERVAS
+/** Datas ocupadas (público). Retorna [{id, chaleId, checkIn, checkOut, status}] */
+export async function listOcupacao() {
+  if (isDemo) return LS.get("reservas", []).filter((r) => r.status !== "cancelada").map((r) => ({ id: r.id, ...ocupDoc(r) }));
+  const snap = await fs.getDocs(fs.collection(db, "ocupacao"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/** Pré-reserva feita pelo hóspede no site (status = pendente) */
+export async function createReserva(r) {
+  const ocup = await listOcupacao();
+  if (findConflict(ocup, r.chaleId, r.checkIn, r.checkOut)) {
+    const e = new Error("Essas datas acabaram de ser reservadas. Escolha outro período.");
+    e.code = "conflict";
+    throw e;
+  }
+  const data = {
+    chaleId: r.chaleId, chaleNome: r.chaleNome, checkIn: r.checkIn, checkOut: r.checkOut, noites: r.noites, hospedes: r.hospedes,
+    nome: r.nome, telefone: r.telefone, email: r.email || "", obs: r.obs || "", total: r.total, status: "pendente", origem: "site",
+  };
+  if (isDemo) {
+    const list = LS.get("reservas", []);
+    const id = uid();
+    list.push({ id, ...data, criadoEm: new Date().toISOString() });
+    LS.set("reservas", list);
+    demoNotify();
+    return id;
+  }
+  const rRef = fs.doc(fs.collection(db, "reservas"));
+  const oRef = fs.doc(db, "ocupacao", rRef.id);
+  const b = fs.writeBatch(db);
+  b.set(rRef, { ...data, criadoEm: fs.serverTimestamp() });
+  b.set(oRef, ocupDoc(data));
+  await b.commit();
+  return rRef.id;
+}
+
+// ------------------------------------------------ ADMIN
+/** Tempo real: chama cb(lista) a cada mudança nas reservas */
+export function subscribeReservas(cb, onError = console.error) {
+  if (isDemo) {
+    const push = () => cb(LS.get("reservas", []).slice().sort((a, b) => (b.criadoEm || "").localeCompare(a.criadoEm || "")));
+    demoListeners.add(push);
+    push();
+    return () => demoListeners.delete(push);
+  }
+  const q = fs.query(fs.collection(db, "reservas"), fs.orderBy("criadoEm", "desc"));
+  return fs.onSnapshot(
+    q,
+    (snap) =>
+      cb(
+        snap.docs.map((d) => {
+          const x = d.data();
+          const ts = x.criadoEm?.toDate ? x.criadoEm.toDate().toISOString() : x.criadoEm || "";
+          return { id: d.id, ...x, criadoEm: ts };
+        })
+      ),
+    onError
+  );
+}
+
+/** Reserva/bloqueio criado pelo admin (status: confirmada | pendente | bloqueio) */
+export async function adminCreateReserva(r) {
+  const data = {
+    chaleId: r.chaleId, chaleNome: r.chaleNome, checkIn: r.checkIn, checkOut: r.checkOut, noites: r.noites, hospedes: r.hospedes || 0,
+    nome: r.nome || "", telefone: r.telefone || "", email: r.email || "", obs: r.obs || "", total: r.total || 0, status: r.status, origem: "admin",
+  };
+  if (isDemo) {
+    const list = LS.get("reservas", []);
+    const id = uid();
+    list.push({ id, ...data, criadoEm: new Date().toISOString() });
+    LS.set("reservas", list);
+    demoNotify();
+    return id;
+  }
+  const rRef = fs.doc(fs.collection(db, "reservas"));
+  const b = fs.writeBatch(db);
+  b.set(rRef, { ...data, criadoEm: fs.serverTimestamp() });
+  b.set(fs.doc(db, "ocupacao", rRef.id), ocupDoc(data));
+  await b.commit();
+  return rRef.id;
+}
+
+/** Muda o status e mantém a coleção pública "ocupacao" em sincronia */
+export async function setReservaStatus(r, status) {
+  if (isDemo) {
+    const list = LS.get("reservas", []);
+    const x = list.find((i) => i.id === r.id);
+    if (x) x.status = status;
+    LS.set("reservas", list);
+    return demoNotify();
+  }
+  const b = fs.writeBatch(db);
+  b.update(fs.doc(db, "reservas", r.id), { status });
+  const oRef = fs.doc(db, "ocupacao", r.id);
+  if (status === "cancelada") b.delete(oRef);
+  else b.set(oRef, ocupDoc({ ...r, status }));
+  await b.commit();
+}
+
+export async function deleteReserva(r) {
+  if (isDemo) {
+    LS.set("reservas", LS.get("reservas", []).filter((i) => i.id !== r.id));
+    return demoNotify();
+  }
+  const b = fs.writeBatch(db);
+  b.delete(fs.doc(db, "reservas", r.id));
+  b.delete(fs.doc(db, "ocupacao", r.id));
+  await b.commit();
+}
+
+// ------------------------------------------------ AUTH
+export function onAuth(cb) {
+  if (isDemo) {
+    cb(LS.get("auth", null));
+    return;
+  }
+  au.onAuthStateChanged(auth, async (user) => {
+    if (!user) return cb(null);
+    try {
+      const snap = await fs.getDoc(fs.doc(db, "admins", user.uid));
+      if (snap.exists()) return cb({ email: user.email, uid: user.uid });
+    } catch (e) {
+      console.warn(e);
+    }
+    await au.signOut(auth);
+    cb(null, "Este usuário não tem permissão de administrador.");
+  });
+}
+
+export async function login(email, pass) {
+  if (isDemo) {
+    if (pass !== "demo123") throw new Error("Modo demonstração: use a senha demo123");
+    LS.set("auth", { email });
+    return;
+  }
+  await au.signInWithEmailAndPassword(auth, email, pass);
+}
+
+export async function logout() {
+  if (isDemo) {
+    localStorage.removeItem("cpp_auth");
+    return location.reload();
+  }
+  await au.signOut(auth);
+}
+
+export function resetDemo() {
+  Object.keys(localStorage).filter((k) => k.startsWith("cpp_")).forEach((k) => localStorage.removeItem(k));
+  location.reload();
+}
+
+export { eachNight, iso };

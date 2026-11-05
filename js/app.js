@@ -1,0 +1,238 @@
+import { SITE } from "./config.js";
+import { RangeCalendar } from "./calendar.js";
+import { createReserva, isDemo, listChales, listOcupacao } from "./db.js";
+import { $, $$, brl, busyNights, dateBR, esc, icon, maskPhone, nightsBetween, toast, waLink } from "./utils.js";
+
+const state = { chales: [], ocup: [], chale: null };
+let cal;
+
+// ---------- elementos estáticos ----------
+$$("[data-ic]").forEach((el) => (el.innerHTML = icon(el.dataset.ic, Number(el.dataset.s) || 22)));
+$("#year").textContent = new Date().getFullYear();
+$("#fab").innerHTML = icon("chat", 28);
+$("#fab").href = waLink(SITE.whatsapp, "Olá! Vim pelo site dos Chalés Praia da Paixão e gostaria de informações.");
+$("#heroBadges").innerHTML = `
+  <span class="chip">${icon("clock", 16)} Check-in ${esc(SITE.checkInHora)}</span>
+  <span class="chip">${icon("clock", 16)} Check-out ${esc(SITE.checkOutHora)}</span>
+  <span class="chip">${icon("shield", 16)} Reserva segura</span>`;
+$("#timesNote").innerHTML = `${icon("clock", 16)} <span>Entrada a partir das ${esc(SITE.checkInHora)} · saída até as ${esc(SITE.checkOutHora)}.</span>`;
+$("#sinalNote").innerHTML = `${icon("shield", 16)} <span>Isto é uma <b>pré-reserva</b>: nenhum pagamento é feito agora. Entraremos em contato pelo WhatsApp para combinar o sinal de ${SITE.sinalPercent}% e confirmar.</span>`;
+
+const info = [];
+info.push(`<div><span class="ic">${icon("pin")}</span><span><small>Endereço</small><b>${esc(SITE.endereco)}</b></span></div>`);
+info.push(`<a href="${waLink(SITE.whatsapp)}" target="_blank" rel="noopener"><span class="ic">${icon("chat")}</span><span><small>WhatsApp</small><b>${esc(fmtWa(SITE.whatsapp))}</b></span></a>`);
+if (SITE.email) info.push(`<a href="mailto:${esc(SITE.email)}"><span class="ic">${icon("mail")}</span><span><small>E-mail</small><b>${esc(SITE.email)}</b></span></a>`);
+if (SITE.instagram) info.push(`<a href="https://instagram.com/${esc(SITE.instagram)}" target="_blank" rel="noopener"><span class="ic">${icon("instagram")}</span><span><small>Instagram</small><b>@${esc(SITE.instagram)}</b></span></a>`);
+$("#infoList").innerHTML = info.join("");
+$("#mapBox").innerHTML = SITE.mapaEmbed
+  ? `<iframe src="${esc(SITE.mapaEmbed)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa"></iframe>`
+  : `<div class="ph">${icon("pin", 40)}<br />Pé na areia da Praia da Paixão</div>`;
+
+function fmtWa(n) {
+  const d = String(n).replace(/\D/g, "");
+  return d.length >= 12 ? `+${d.slice(0, 2)} (${d.slice(2, 4)}) ${d.slice(4, -4)}-${d.slice(-4)}` : n;
+}
+
+$("#menuBtn").addEventListener("click", () => {
+  const open = $("#nav").classList.toggle("open");
+  $("#menuBtn").setAttribute("aria-expanded", open);
+});
+$$("#nav a").forEach((a) => a.addEventListener("click", () => $("#nav").classList.remove("open")));
+
+if (isDemo) {
+  const b = document.createElement("div");
+  b.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:70;background:#3c0f03;color:#fff0a6;padding:6px 12px;border-radius:999px;font:800 12px Nunito,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.3)";
+  b.textContent = "Modo demonstração · dados só neste navegador";
+  document.body.appendChild(b);
+}
+
+// ---------- chalés ----------
+const phImg = (c) => `<div class="ph">${icon("home", 44)}${esc(c.nome)}</div>`;
+
+function renderChales() {
+  const grid = $("#chalesGrid");
+  if (!state.chales.length) {
+    grid.innerHTML = `<div class="empty">Em breve novos chalés por aqui. Fale com a gente pelo WhatsApp!</div>`;
+    return;
+  }
+  grid.innerHTML = state.chales
+    .map(
+      (c) => `
+    <article class="card">
+      <div class="card-img">
+        ${c.fotos?.[0] ? `<img src="${esc(c.fotos[0])}" alt="${esc(c.nome)}" loading="lazy" />` : phImg(c)}
+        <span class="tag">até ${c.capacidade} pessoas</span>
+      </div>
+      <div class="card-body">
+        <h3>${esc(c.nome)}</h3>
+        <div class="meta"><span>${icon("users", 17)} ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
+        <p>${esc(c.descricao)}</p>
+        <div class="amen">${(c.comodidades || []).slice(0, 4).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
+        <div class="card-foot">
+          <div class="price"><small>a partir de</small><b>${brl(c.preco)} <span>/ noite</span></b></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm" data-det="${esc(c.id)}">Detalhes</button>
+            <button class="btn btn-sun btn-sm" data-book="${esc(c.id)}">Reservar</button>
+          </div>
+        </div>
+      </div>
+    </article>`
+    )
+    .join("");
+}
+
+$("#chalesGrid").addEventListener("click", (e) => {
+  const det = e.target.closest("[data-det]");
+  const book = e.target.closest("[data-book]");
+  if (det) openDetails(det.dataset.det);
+  if (book) chooseChale(book.dataset.book, true);
+});
+
+function openDetails(id) {
+  const c = state.chales.find((x) => x.id === id);
+  if (!c) return;
+  $("#modal").innerHTML = `
+    <div class="modal-head"><h3 id="mTitle">${esc(c.nome)}</h3><button class="x" data-close aria-label="Fechar">${icon("x")}</button></div>
+    ${c.fotos?.length ? `<div style="display:grid;gap:8px;margin-bottom:14px">${c.fotos.map((f) => `<img src="${esc(f)}" alt="${esc(c.nome)}" style="border-radius:14px;width:100%" loading="lazy" />`).join("")}</div>` : ""}
+    <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
+    <p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>
+    <div class="amen" style="margin-bottom:18px">${(c.comodidades || []).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
+    <div class="card-foot"><div class="price"><small>diária</small><b>${brl(c.preco)}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>`;
+  openModal();
+}
+function openModal() { $("#modalBg").classList.add("open"); }
+function closeModal() { $("#modalBg").classList.remove("open"); }
+$("#modalBg").addEventListener("click", (e) => {
+  if (e.target.id === "modalBg" || e.target.closest("[data-close]")) closeModal();
+  const book = e.target.closest("[data-book]");
+  if (book) { closeModal(); chooseChale(book.dataset.book, true); }
+});
+document.addEventListener("keydown", (e) => e.key === "Escape" && closeModal());
+
+// ---------- seleção de chalé / datas ----------
+function renderPick() {
+  $("#pick").innerHTML = state.chales
+    .map(
+      (c) => `<label><input type="radio" name="chale" value="${esc(c.id)}" /><span class="opt"><b>${esc(c.nome)}</b><small>${brl(c.preco)} / noite · ${c.capacidade} pessoas</small></span></label>`
+    )
+    .join("");
+}
+$("#pick").addEventListener("change", (e) => chooseChale(e.target.value));
+
+function chooseChale(id, scroll = false) {
+  const c = state.chales.find((x) => x.id === id);
+  if (!c) return;
+  const changed = state.chale?.id !== id;
+  state.chale = c;
+  const radio = $(`#pick input[value="${CSS.escape(id)}"]`);
+  if (radio) radio.checked = true;
+  if (changed) {
+    cal.setBusy(busyNights(state.ocup, id));
+    cal.clear(false);
+    $("#fHosp").innerHTML = Array.from({ length: c.capacidade }, (_, i) => `<option value="${i + 1}">${i + 1} ${i ? "pessoas" : "pessoa"}</option>`).join("");
+    $("#fHosp").value = String(Math.min(2, c.capacidade));
+  }
+  updateSummary();
+  if (scroll) $("#reservar").scrollIntoView({ behavior: "smooth" });
+}
+
+function updateSummary() {
+  const { checkIn, checkOut } = cal.range;
+  $("#rIn").textContent = checkIn ? dateBR(checkIn) : "—";
+  $("#rOut").textContent = checkOut ? dateBR(checkOut) : "—";
+  const c = state.chale;
+  const n = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
+  const line = (a, b) => `<div class="ln"><span>${a}</span><span>${b}</span></div>`;
+  $("#resumo").innerHTML =
+    line("Chalé", c ? esc(c.nome) : "—") +
+    line("Período", n ? `${dateBR(checkIn)} → ${dateBR(checkOut)}` : "—") +
+    line("Noites", n || "—") +
+    line("Diária", c ? brl(c.preco) : "—") +
+    `<div class="ln tot"><span>Total</span><b>${c && n ? brl(n * c.preco) : "—"}</b></div>`;
+}
+
+// ---------- envio ----------
+$("#fTel").addEventListener("input", (e) => (e.target.value = maskPhone(e.target.value)));
+
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = (m) => ($("#formErr").innerHTML = m ? `<div class="err" role="alert">${esc(m)}</div>` : "");
+  err("");
+  const { checkIn, checkOut } = cal.range;
+  const c = state.chale;
+  const nome = $("#fNome").value.trim();
+  const tel = $("#fTel").value.trim();
+  if (!c) return err("Escolha um chalé.");
+  if (!checkIn || !checkOut) return err("Selecione a data de entrada e de saída no calendário.");
+  const noites = nightsBetween(checkIn, checkOut);
+  if (noites < SITE.minNoites) return err(`Mínimo de ${SITE.minNoites} noite(s).`);
+  if (nome.length < 3) return err("Informe seu nome completo.");
+  if (tel.replace(/\D/g, "").length < 10) return err("Informe um WhatsApp válido com DDD.");
+
+  const btn = $("#submitBtn");
+  btn.disabled = true;
+  btn.textContent = "Enviando…";
+  const dados = {
+    chaleId: c.id, chaleNome: c.nome, checkIn, checkOut, noites, hospedes: Number($("#fHosp").value),
+    nome, telefone: tel, email: $("#fEmail").value.trim(), obs: $("#fObs").value.trim(), total: noites * c.preco,
+  };
+  try {
+    await createReserva(dados);
+    showSuccess(dados);
+    await refreshOcup();
+  } catch (ex) {
+    console.error(ex);
+    err(ex.code === "conflict" ? ex.message : "Não foi possível enviar agora. Tente novamente ou chame no WhatsApp.");
+    if (ex.code === "conflict") await refreshOcup();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Enviar pré-reserva";
+  }
+});
+
+function showSuccess(d) {
+  const msg = `Olá! Acabei de fazer uma pré-reserva pelo site:\n\n🏠 ${d.chaleNome}\n📅 ${dateBR(d.checkIn)} a ${dateBR(d.checkOut)} (${d.noites} noite${d.noites > 1 ? "s" : ""})\n👥 ${d.hospedes} hóspede(s)\n💰 Total: ${brl(d.total)}\n👤 ${d.nome}\n\nPode confirmar para mim?`;
+  $("#formView").hidden = true;
+  const ok = $("#okView");
+  ok.hidden = false;
+  ok.innerHTML = `
+    <div class="ok-box">
+      <div class="badge">${icon("check", 38)}</div>
+      <h3>Pré-reserva enviada!</h3>
+      <p>Obrigado, ${esc(d.nome.split(" ")[0])}! Para agilizar, avise a gente pelo WhatsApp e combinamos o sinal para confirmar suas datas.</p>
+      <div class="resumo">
+        <div class="ln"><span>Chalé</span><span>${esc(d.chaleNome)}</span></div>
+        <div class="ln"><span>Período</span><span>${dateBR(d.checkIn)} → ${dateBR(d.checkOut)}</span></div>
+        <div class="ln"><span>Hóspedes</span><span>${d.hospedes}</span></div>
+        <div class="ln tot"><span>Total</span><b>${brl(d.total)}</b></div>
+      </div>
+      <a class="btn btn-palm" style="width:100%;margin-bottom:10px" target="_blank" rel="noopener" href="${waLink(SITE.whatsapp, msg)}">${icon("chat")} Confirmar pelo WhatsApp</a>
+      <button class="btn btn-ghost" style="width:100%" id="again">Fazer outra reserva</button>
+    </div>`;
+  $("#form").reset();
+  cal.clear(false);
+  updateSummary();
+  $("#again").addEventListener("click", () => { ok.hidden = true; $("#formView").hidden = false; });
+  $("#formPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+async function refreshOcup() {
+  state.ocup = await listOcupacao();
+  if (state.chale) cal.setBusy(busyNights(state.ocup, state.chale.id));
+}
+
+// ---------- boot ----------
+cal = new RangeCalendar($("#calendar"), { onChange: updateSummary });
+(async () => {
+  try {
+    [state.chales, state.ocup] = await Promise.all([listChales({ onlyActive: true }), listOcupacao()]);
+  } catch (e) {
+    console.error(e);
+    $("#chalesGrid").innerHTML = `<div class="empty">Não foi possível carregar os chalés agora. Chame a gente no WhatsApp!</div>`;
+    return;
+  }
+  renderChales();
+  renderPick();
+  if (state.chales[0]) chooseChale(state.chales[0].id);
+  else $("#bookArea").innerHTML = `<div class="empty">Reservas online em breve. Chame no WhatsApp!</div>`;
+})();

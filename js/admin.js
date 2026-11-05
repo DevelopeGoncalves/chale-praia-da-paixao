@@ -1,0 +1,482 @@
+import { SITE } from "./config.js";
+import * as DB from "./db.js";
+import { $, $$, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, today, toast, waLink } from "./utils.js";
+
+const S = {
+  chales: [],
+  reservas: [],
+  tab: "painel",
+  month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  filtro: { status: "todas", chale: "", q: "" },
+  seen: null,
+  unsub: null,
+  started: false,
+};
+const STATUS = { pendente: "Pendente", confirmada: "Confirmada", cancelada: "Cancelada", bloqueio: "Bloqueio" };
+const live = () => S.reservas.filter((r) => r.status !== "cancelada");
+const byId = (id) => S.reservas.find((r) => r.id === id);
+const chaleById = (id) => S.chales.find((c) => c.id === id);
+
+// ======================================================= AUTH
+$("#demoHint").hidden = !DB.isDemo;
+$("#demoBar").hidden = !DB.isDemo;
+$("#resetDemo").onclick = () => confirm("Restaurar os dados de exemplo? Isso apaga o que você criou na demonstração.") && DB.resetDemo();
+$("#logoutBtn").innerHTML = `${icon("logout", 16)} Sair`;
+
+DB.onAuth((user, msg) => {
+  if (!user) {
+    S.unsub?.();
+    S.unsub = null;
+    $("#appView").hidden = true;
+    $("#loginView").hidden = false;
+    if (msg) $("#loginMsg").innerHTML = `<div class="err">${esc(msg)}</div>`;
+    return;
+  }
+  $("#loginView").hidden = true;
+  $("#appView").hidden = false;
+  $("#userEmail").textContent = user.email;
+  start();
+});
+
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("#loginMsg").innerHTML = "";
+  const btn = $("#lBtn");
+  btn.disabled = true;
+  try {
+    await DB.login($("#lEmail").value.trim(), $("#lPass").value);
+    if (DB.isDemo) location.reload();
+  } catch (ex) {
+    const bad = /invalid|wrong|user-not-found|credential/i.test(ex.code + ex.message);
+    $("#loginMsg").innerHTML = `<div class="err">${esc(bad ? "E-mail ou senha incorretos." : ex.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+$("#logoutBtn").onclick = () => DB.logout();
+
+// ======================================================= START
+async function start() {
+  if (S.started) return;
+  S.started = true;
+  buildShell();
+  try {
+    S.chales = await DB.listChales();
+  } catch (e) {
+    console.error(e);
+    toast("Erro ao carregar chalés. Verifique as regras do Firestore.", "err");
+  }
+  S.unsub = DB.subscribeReservas(
+    (list) => {
+      const pend = list.filter((r) => r.status === "pendente" && r.origem === "site");
+      if (S.seen) {
+        const novas = pend.filter((r) => !S.seen.has(r.id));
+        if (novas.length) {
+          toast(`Nova pré-reserva de ${novas[0].nome}!`, "warn");
+        }
+      }
+      S.seen = new Set(list.map((r) => r.id));
+      S.reservas = list;
+      render();
+    },
+    (e) => {
+      console.error(e);
+      toast("Sem permissão para ler reservas. Confira as regras e o documento em 'admins'.", "err");
+    }
+  );
+  render();
+}
+
+function buildShell() {
+  const labels = { painel: ["grid", "Painel"], reservas: ["list", "Reservas"], calendario: ["calendar", "Calendário"], chales: ["home", "Chalés"] };
+  $$("#tabs button").forEach((b) => (b.innerHTML = `${icon(labels[b.dataset.tab][0], 18)} ${labels[b.dataset.tab][1]} <span class="cnt" data-cnt="${b.dataset.tab}" hidden></span>`));
+  $("#tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tab]");
+    if (b) setTab(b.dataset.tab);
+  });
+
+  // reservas: barra de ferramentas fixa (não perde o foco ao atualizar)
+  $("#tab-reservas").innerHTML = `
+    <div class="pg-head"><h2>Reservas</h2>
+      <div class="tools">
+        <input id="fQ" type="search" placeholder="Buscar nome ou telefone" />
+        <select id="fStatus"><option value="todas">Todos os status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+        <select id="fChale"><option value="">Todos os chalés</option></select>
+        <button class="btn btn-sun btn-sm" data-act="new-res">${icon("plus", 16)} Nova reserva</button>
+      </div></div>
+    <div class="res-list" id="resList"></div>`;
+  $("#fQ").oninput = (e) => { S.filtro.q = e.target.value; renderReservas(); };
+  $("#fStatus").onchange = (e) => { S.filtro.status = e.target.value; renderReservas(); };
+  $("#fChale").onchange = (e) => { S.filtro.chale = e.target.value; renderReservas(); };
+
+  $(".adm-main").addEventListener("click", onAction);
+  $("#modal").addEventListener("click", (e) => e.target.closest("[data-act]") && onAction(e));
+  $("#modalBg").addEventListener("click", (e) => {
+    if (e.target.id === "modalBg" || e.target.closest("[data-close]")) closeModal();
+  });
+  document.addEventListener("keydown", (e) => e.key === "Escape" && closeModal());
+}
+
+function setTab(t) {
+  S.tab = t;
+  $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  ["painel", "reservas", "calendario", "chales"].forEach((x) => ($(`#tab-${x}`).hidden = x !== t));
+  render();
+}
+
+function render() {
+  const pend = S.reservas.filter((r) => r.status === "pendente").length;
+  const c = $('[data-cnt="reservas"]');
+  c.hidden = !pend;
+  c.textContent = pend;
+  document.title = (pend ? `(${pend}) ` : "") + "Painel · Chalés Praia da Paixão";
+  $("#fChale").innerHTML = `<option value="">Todos os chalés</option>` + S.chales.map((c) => `<option value="${esc(c.id)}" ${S.filtro.chale === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
+  ({ painel: renderPainel, reservas: renderReservas, calendario: renderCal, chales: renderChales })[S.tab]();
+}
+
+// ======================================================= PAINEL
+function renderPainel() {
+  const t = today();
+  const in7 = addDays(t, 7);
+  const mes = t.slice(0, 7);
+  const pend = S.reservas.filter((r) => r.status === "pendente");
+  const conf = S.reservas.filter((r) => r.status === "confirmada");
+  const chegadas = conf.filter((r) => r.checkIn >= t && r.checkIn <= in7).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const hospedados = conf.filter((r) => r.checkIn <= t && t < r.checkOut);
+  const receita = conf.filter((r) => r.checkIn.startsWith(mes)).reduce((s, r) => s + Number(r.total || 0), 0);
+  const stat = (label, val, sub, color, act = "") => `<button class="stat" style="--c:${color}" ${act}><small>${label}</small><b>${val}</b><span>${sub}</span></button>`;
+
+  $("#tab-painel").innerHTML = `
+    <div class="pg-head"><h2>Visão geral</h2><div class="tools"><button class="btn btn-sun btn-sm" data-act="new-res">${icon("plus", 16)} Nova reserva</button></div></div>
+    <div class="stats">
+      ${stat("Aguardando confirmação", pend.length, "pré-reservas pendentes", "var(--coco)", 'data-act="goto-pend"')}
+      ${stat("Chegadas em 7 dias", chegadas.length, "reservas confirmadas", "var(--mar)")}
+      ${stat("Hospedados hoje", hospedados.length, "chalés ocupados agora", "var(--palmeira)")}
+      ${stat("Receita do mês", brl(receita), "confirmadas com entrada no mês", "var(--telha)")}
+    </div>
+    <div class="grid2">
+      <div class="box"><h3>Aguardando confirmação</h3>${pend.length ? pend.slice(0, 6).map((r) => miniRow(r, true)).join("") : `<p class="muted">Nenhuma pré-reserva pendente. 🌴</p>`}</div>
+      <div class="box"><h3>Próximas chegadas</h3>${chegadas.length ? chegadas.slice(0, 6).map((r) => miniRow(r)).join("") : `<p class="muted">Nenhuma chegada nos próximos 7 dias.</p>`}</div>
+    </div>`;
+}
+
+function miniRow(r, actions = false) {
+  return `<div class="mini">
+    <div><b>${esc(r.nome)}</b><small>${esc(r.chaleNome)} · ${dateShort(r.checkIn)} → ${dateShort(r.checkOut)} · ${brl(r.total)}</small></div>
+    <div class="acts" style="display:flex;gap:6px">
+      <button class="ib" title="Detalhes" data-act="detail" data-id="${esc(r.id)}">${icon("list", 17)}</button>
+      ${actions ? `<button class="ib ok" title="Confirmar" data-act="confirm" data-id="${esc(r.id)}">${icon("check", 17)}</button><button class="ib no" title="Cancelar" data-act="cancel" data-id="${esc(r.id)}">${icon("x", 17)}</button>` : ""}
+    </div></div>`;
+}
+
+// ======================================================= RESERVAS
+function renderReservas() {
+  const { status, chale, q } = S.filtro;
+  const qq = q.trim().toLowerCase();
+  const qd = q.replace(/\D/g, "");
+  const list = S.reservas.filter(
+    (r) =>
+      (status === "todas" || r.status === status) &&
+      (!chale || r.chaleId === chale) &&
+      (!qq || r.nome.toLowerCase().includes(qq) || (qd && String(r.telefone).replace(/\D/g, "").includes(qd)))
+  );
+  $("#resList").innerHTML = list.length
+    ? list.map(resCard).join("")
+    : `<div class="empty">Nenhuma reserva encontrada.</div>`;
+}
+
+function waMsg(r) {
+  const nome = (r.nome || "").split(" ")[0];
+  const base = `Olá, ${nome}! Aqui é dos ${SITE.nome}.`;
+  const dados = `${r.chaleNome}, de ${dateBR(r.checkIn)} a ${dateBR(r.checkOut)} (${r.noites} noite${r.noites > 1 ? "s" : ""}), total ${brl(r.total)}`;
+  if (r.status === "confirmada") return `${base} Sua reserva está *confirmada*! 🌴\n${dados}.\nCheck-in a partir das ${SITE.checkInHora} e check-out até as ${SITE.checkOutHora}. Mal podemos esperar por você!`;
+  if (r.status === "cancelada") return `${base} Sua reserva (${dados}) foi cancelada. Qualquer dúvida, estamos à disposição.`;
+  const sinal = brl((r.total * SITE.sinalPercent) / 100);
+  return `${base} Recebemos sua pré-reserva:\n${dados}.\nPara confirmar, solicitamos um sinal de ${SITE.sinalPercent}% (${sinal}). Posso te passar os dados para o pagamento?`;
+}
+
+function resCard(r) {
+  const id = esc(r.id);
+  const btn = (act, ic, title, cls = "") => `<button class="ib ${cls}" title="${title}" data-act="${act}" data-id="${id}">${icon(ic, 17)}</button>`;
+  return `<article class="res s-${esc(r.status)}">
+    <div><b>${esc(r.nome || "—")}</b><small>${esc(r.telefone || "")}${r.hospedes ? ` · ${r.hospedes} hósp.` : ""}</small></div>
+    <div><b>${esc(r.chaleNome)}</b><small>${dateBR(r.checkIn)} → ${dateBR(r.checkOut)} · ${r.noites} noite${r.noites > 1 ? "s" : ""}</small></div>
+    <div><b>${r.status === "bloqueio" ? "—" : brl(r.total)}</b><span class="st st-${esc(r.status)}">${STATUS[r.status] || esc(r.status)}</span></div>
+    <div class="acts">
+      ${btn("detail", "list", "Detalhes")}
+      ${r.telefone && r.status !== "bloqueio" ? `<a class="ib wa" title="WhatsApp" target="_blank" rel="noopener" href="${waLink(r.telefone, waMsg(r))}">${icon("chat", 17)}</a>` : ""}
+      ${r.status === "pendente" ? btn("confirm", "check", "Confirmar", "ok") : ""}
+      ${r.status === "cancelada" ? btn("reativar", "refresh", "Reativar como pendente") : ""}
+      ${r.status === "pendente" || r.status === "confirmada" ? btn("cancel", "x", "Cancelar", "no") : ""}
+      ${btn("delete", "trash", "Excluir", "no")}
+    </div></article>`;
+}
+
+// ======================================================= CALENDÁRIO
+function renderCal() {
+  const y = S.month.getFullYear();
+  const m = S.month.getMonth();
+  const days = new Date(y, m + 1, 0).getDate();
+  const nextFirst = iso(new Date(y, m + 1, 1));
+  const t = today();
+  const dates = Array.from({ length: days }, (_, i) => iso(new Date(y, m, i + 1)));
+  const we = (d) => [0, 6].includes(new Date(d + "T12:00").getDay());
+  const act = live();
+
+  const head = dates
+    .map((d) => `<th class="${we(d) ? "we" : ""} ${d === t ? "td-today" : ""}">${Number(d.slice(8))}<small>${WEEKDAYS[new Date(d + "T12:00").getDay()]}</small></th>`)
+    .join("");
+
+  const rows = S.chales
+    .map((c) => {
+      let cells = "";
+      let i = 0;
+      while (i < days) {
+        const d = dates[i];
+        const r = act.find((x) => x.chaleId === c.id && x.checkIn <= d && d < x.checkOut);
+        if (r) {
+          const end = r.checkOut < nextFirst ? r.checkOut : nextFirst;
+          const span = nightsBetween(d, end);
+          cells += `<td class="bar" colspan="${span}"><button class="b-${esc(r.status)}" data-act="detail" data-id="${esc(r.id)}" title="${esc(r.nome)} · ${dateBR(r.checkIn)} → ${dateBR(r.checkOut)}">${esc(r.nome || "Bloqueio")}</button></td>`;
+          i += span;
+        } else {
+          cells += `<td class="free ${we(d) ? "we" : ""}" data-act="cell" data-chale="${esc(c.id)}" data-date="${d}" title="Nova reserva em ${dateBR(d)}"></td>`;
+          i++;
+        }
+      }
+      return `<tr><td class="name">${esc(c.nome)}</td>${cells}</tr>`;
+    })
+    .join("");
+
+  $("#tab-calendario").innerHTML = `
+    <div class="pg-head"><h2>Calendário</h2>
+      <div class="tools">
+        <button class="ib" data-act="cal-prev" aria-label="Mês anterior">${icon("left", 18)}</button>
+        <b style="min-width:150px;text-align:center;font-family:var(--font-display);font-size:1.5rem">${MONTHS[m]} ${y}</b>
+        <button class="ib" data-act="cal-next" aria-label="Próximo mês">${icon("right", 18)}</button>
+        <button class="btn btn-ghost btn-sm" data-act="cal-today">Hoje</button>
+        <button class="btn btn-sun btn-sm" data-act="new-res">${icon("plus", 16)} Nova reserva</button>
+      </div></div>
+    ${S.chales.length ? `<div class="gantt-wrap"><table class="gantt" style="min-width:${150 + days * 38}px"><thead><tr><th class="name">Chalé</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="legend"><span><i style="background:var(--palmeira)"></i>Confirmada</span><span><i style="background:var(--manga)"></i>Pendente</span><span><i style="background:#8a7a6e"></i>Bloqueio</span><span class="muted">Clique num dia livre para criar uma reserva ou bloqueio.</span></div>` : `<div class="empty">Cadastre seus chalés na aba "Chalés".</div>`}`;
+}
+
+// ======================================================= CHALÉS
+function renderChales() {
+  $("#tab-chales").innerHTML = `
+    <div class="pg-head"><h2>Chalés</h2><div class="tools"><button class="btn btn-sun btn-sm" data-act="new-chale">${icon("plus", 16)} Novo chalé</button></div></div>
+    <div class="ch-list">${
+      S.chales.length
+        ? S.chales
+            .map(
+              (c) => `<div class="ch ${c.ativo === false ? "off" : ""}">
+      <div class="pic" style="${c.fotos?.[0] ? `background-image:url('${esc(c.fotos[0])}')` : ""}"></div>
+      <div class="in"><h3>${esc(c.nome)}</h3>
+        <p class="muted">${c.capacidade} hóspedes · ${c.quartos} quarto(s) · <b>${brl(c.preco)}</b>/noite</p>
+        ${c.ativo === false ? `<span class="st st-cancelada">Oculto no site</span>` : `<span class="st st-confirmada">Visível no site</span>`}
+        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-ghost btn-sm" data-act="edit-chale" data-id="${esc(c.id)}">${icon("edit", 15)} Editar</button><button class="btn btn-sm" style="background:#ffd2cf;color:var(--hibisco)" data-act="del-chale" data-id="${esc(c.id)}">${icon("trash", 15)}</button></div>
+      </div></div>`
+            )
+            .join("")
+        : `<div class="empty">Nenhum chalé cadastrado ainda. Clique em "Novo chalé".</div>`
+    }</div>`;
+}
+
+// ======================================================= AÇÕES
+async function onAction(e) {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const { act, id } = el.dataset;
+  const r = id ? byId(id) : null;
+  try {
+    switch (act) {
+      case "goto-pend": S.filtro.status = "pendente"; $("#fStatus").value = "pendente"; setTab("reservas"); break;
+      case "detail": r && openDetail(r); break;
+      case "confirm": await changeStatus(r, "confirmada"); break;
+      case "cancel": if (confirm(`Cancelar a reserva de ${r.nome}? As datas serão liberadas no site.`)) await changeStatus(r, "cancelada"); break;
+      case "reativar": await changeStatus(r, "pendente"); break;
+      case "delete":
+        if (confirm(`Excluir DEFINITIVAMENTE ${r.status === "bloqueio" ? "este bloqueio" : "a reserva de " + r.nome}?`)) {
+          await DB.deleteReserva(r);
+          toast("Excluída.");
+          closeModal();
+        }
+        break;
+      case "cal-prev": S.month = new Date(S.month.getFullYear(), S.month.getMonth() - 1, 1); renderCal(); break;
+      case "cal-next": S.month = new Date(S.month.getFullYear(), S.month.getMonth() + 1, 1); renderCal(); break;
+      case "cal-today": S.month = new Date(new Date().getFullYear(), new Date().getMonth(), 1); renderCal(); break;
+      case "cell": openNewRes({ chaleId: el.dataset.chale, checkIn: el.dataset.date }); break;
+      case "new-res": openNewRes(); break;
+      case "new-chale": openChaleForm(); break;
+      case "edit-chale": openChaleForm(chaleById(id)); break;
+      case "del-chale":
+        if (confirm("Excluir este chalé? As reservas existentes continuam no histórico.")) {
+          await DB.deleteChale(id);
+          S.chales = await DB.listChales();
+          render();
+          toast("Chalé excluído.");
+        }
+        break;
+    }
+  } catch (ex) {
+    console.error(ex);
+    toast(ex.message || "Algo deu errado.", "err");
+  }
+}
+
+async function changeStatus(r, status) {
+  if (status !== "cancelada" && r.status === "cancelada") {
+    const c = findConflict(S.reservas, r.chaleId, r.checkIn, r.checkOut, r.id);
+    if (c) return toast(`Conflito: as datas já estão ocupadas (${c.nome}).`, "err");
+  }
+  await DB.setReservaStatus(r, status);
+  toast(status === "confirmada" ? "Reserva confirmada! Avise o hóspede pelo WhatsApp." : status === "cancelada" ? "Reserva cancelada e datas liberadas." : "Reserva reativada.");
+  closeModal();
+}
+
+// ======================================================= MODAIS
+function openModal(html, wide = false) {
+  $("#modal").className = "modal" + (wide ? " wide" : "");
+  $("#modal").innerHTML = html;
+  $("#modalBg").classList.add("open");
+}
+function closeModal() { $("#modalBg").classList.remove("open"); }
+const head = (t) => `<div class="modal-head"><h3>${t}</h3><button class="x" data-close aria-label="Fechar">${icon("x")}</button></div>`;
+
+function openDetail(r) {
+  const row = (k, v) => (v ? `<dt>${k}</dt><dd>${v}</dd>` : "");
+  const criada = r.criadoEm ? new Date(r.criadoEm).toLocaleString("pt-BR") : "";
+  const id = esc(r.id);
+  openModal(`${head(esc(r.nome || "Bloqueio"))}
+    <span class="st st-${esc(r.status)}">${STATUS[r.status] || esc(r.status)}</span>
+    <dl class="kv">
+      ${row("Chalé", esc(r.chaleNome))}${row("Entrada", dateBR(r.checkIn))}${row("Saída", dateBR(r.checkOut))}${row("Noites", r.noites)}
+      ${row("Hóspedes", r.hospedes || "")}${row("Total", r.status === "bloqueio" ? "" : brl(r.total))}
+      ${row("Telefone", esc(r.telefone))}${row("E-mail", esc(r.email))}${row("Observações", esc(r.obs))}
+      ${row("Origem", r.origem === "admin" ? "Lançada no painel" : "Site")}${row("Criada em", esc(criada))}
+    </dl>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${r.telefone && r.status !== "bloqueio" ? `<a class="btn btn-palm btn-sm" target="_blank" rel="noopener" href="${waLink(r.telefone, waMsg(r))}">${icon("chat", 16)} WhatsApp</a>` : ""}
+      ${r.status === "pendente" ? `<button class="btn btn-sun btn-sm" data-act="confirm" data-id="${id}">${icon("check", 16)} Confirmar</button>` : ""}
+      ${r.status === "cancelada" ? `<button class="btn btn-sun btn-sm" data-act="reativar" data-id="${id}">Reativar</button>` : ""}
+      ${r.status === "pendente" || r.status === "confirmada" ? `<button class="btn btn-ghost btn-sm" data-act="cancel" data-id="${id}">Cancelar reserva</button>` : ""}
+      <button class="btn btn-sm" style="background:#ffd2cf;color:var(--hibisco)" data-act="delete" data-id="${id}">${icon("trash", 15)} Excluir</button>
+    </div>`);
+}
+
+function openNewRes({ chaleId, checkIn } = {}) {
+  if (!S.chales.length) return toast("Cadastre um chalé primeiro.", "warn");
+  const cid = chaleId || S.chales[0].id;
+  const ci = checkIn || today();
+  openModal(
+    `${head("Nova reserva")}
+    <form id="nrForm" novalidate>
+      <div class="seg">
+        <label><input type="radio" name="tipo" value="confirmada" checked /><span>Reserva confirmada</span></label>
+        <label><input type="radio" name="tipo" value="pendente" /><span>Pendente</span></label>
+        <label><input type="radio" name="tipo" value="bloqueio" /><span>Bloqueio de datas</span></label>
+      </div>
+      <div id="nrErr"></div>
+      <div class="field"><label>Chalé</label><select name="chale">${S.chales.map((c) => `<option value="${esc(c.id)}" ${c.id === cid ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></div>
+      <div class="mod-grid">
+        <div class="field"><label>Entrada</label><input type="date" name="in" value="${ci}" required /></div>
+        <div class="field"><label>Saída</label><input type="date" name="out" value="${addDays(ci, 1)}" required /></div>
+      </div>
+      <div id="nrGuest">
+        <div class="field"><label>Nome do hóspede</label><input name="nome" maxlength="100" /></div>
+        <div class="mod-grid">
+          <div class="field"><label>Telefone</label><input name="tel" inputmode="tel" /></div>
+          <div class="field"><label>Hóspedes</label><input type="number" name="hosp" min="1" value="2" /></div>
+        </div>
+        <div class="field"><label>Valor total (R$)</label><input type="number" name="total" min="0" step="0.01" /><span class="hint" id="nrHint"></span></div>
+      </div>
+      <div class="field"><label>Observações</label><textarea name="obs" maxlength="500"></textarea></div>
+      <button class="btn btn-sun" style="width:100%" type="submit">Salvar</button>
+    </form>`,
+    true
+  );
+  const f = $("#nrForm");
+  let totalManual = false;
+  const upd = () => {
+    const tipo = f.tipo.value;
+    $("#nrGuest").hidden = tipo === "bloqueio";
+    const c = chaleById(f.chale.value);
+    const n = f.in.value && f.out.value ? nightsBetween(f.in.value, f.out.value) : 0;
+    if (!totalManual && c && n > 0) f.total.value = (n * c.preco).toFixed(2);
+    $("#nrHint").textContent = n > 0 ? `${n} noite(s) × ${brl(c?.preco)} = ${brl(n * (c?.preco || 0))}` : "";
+  };
+  f.addEventListener("input", (e) => {
+    if (e.target.name === "total") totalManual = true;
+    if (e.target.name === "tel") e.target.value = maskPhone(e.target.value);
+    upd();
+  });
+  f.in.addEventListener("change", () => { if (f.out.value <= f.in.value) f.out.value = addDays(f.in.value, 1); upd(); });
+  upd();
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = (m) => ($("#nrErr").innerHTML = `<div class="err">${esc(m)}</div>`);
+    const tipo = f.tipo.value;
+    const c = chaleById(f.chale.value);
+    const n = nightsBetween(f.in.value, f.out.value);
+    if (!f.in.value || !f.out.value || n < 1) return err("Informe entrada e saída (mínimo 1 noite).");
+    if (tipo !== "bloqueio" && f.nome.value.trim().length < 2) return err("Informe o nome do hóspede.");
+    const conflict = findConflict(S.reservas, c.id, f.in.value, f.out.value);
+    if (conflict) return err(`Período já ocupado por "${conflict.nome || "Bloqueio"}" (${dateBR(conflict.checkIn)} → ${dateBR(conflict.checkOut)}).`);
+    try {
+      await DB.adminCreateReserva({
+        chaleId: c.id, chaleNome: c.nome, checkIn: f.in.value, checkOut: f.out.value, noites: n, status: tipo,
+        nome: tipo === "bloqueio" ? f.nome.value.trim() || "Bloqueio" : f.nome.value.trim(),
+        telefone: f.tel?.value.trim() || "", hospedes: Number(f.hosp?.value) || 0,
+        total: tipo === "bloqueio" ? 0 : Number(f.total.value) || 0, obs: f.obs.value.trim(),
+      });
+      toast("Salvo!");
+      closeModal();
+    } catch (ex) {
+      console.error(ex);
+      err("Não foi possível salvar: " + ex.message);
+    }
+  });
+}
+
+function openChaleForm(c = {}) {
+  openModal(
+    `${head(c.id ? "Editar chalé" : "Novo chalé")}
+    <form id="chForm" novalidate>
+      <div id="chErr"></div>
+      <div class="field"><label>Nome do chalé</label><input name="nome" value="${esc(c.nome || "")}" maxlength="80" required /></div>
+      <div class="field"><label>Descrição</label><textarea name="descricao" maxlength="600">${esc(c.descricao || "")}</textarea></div>
+      <div class="mod-grid">
+        <div class="field"><label>Capacidade (pessoas)</label><input type="number" name="capacidade" min="1" value="${c.capacidade || 2}" /></div>
+        <div class="field"><label>Quartos</label><input type="number" name="quartos" min="1" value="${c.quartos || 1}" /></div>
+        <div class="field"><label>Diária (R$)</label><input type="number" name="preco" min="0" step="0.01" value="${c.preco ?? ""}" /></div>
+        <div class="field"><label>Ordem na lista</label><input type="number" name="ordem" min="1" value="${c.ordem || S.chales.length + 1}" /></div>
+      </div>
+      <div class="field"><label>Comodidades <span class="hint">(uma por linha)</span></label><textarea name="comodidades">${esc((c.comodidades || []).join("\n"))}</textarea></div>
+      <div class="field"><label>Fotos <span class="hint">(links https das imagens, um por linha; a primeira é a capa)</span></label><textarea name="fotos">${esc((c.fotos || []).join("\n"))}</textarea></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:14px"><input type="checkbox" name="ativo" ${c.ativo === false ? "" : "checked"} /> Visível no site</label>
+      <button class="btn btn-sun" style="width:100%" type="submit">Salvar chalé</button>
+    </form>`,
+    true
+  );
+  const f = $("#chForm");
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const lines = (v) => v.split("\n").map((s) => s.trim()).filter(Boolean);
+    if (f.nome.value.trim().length < 2) return ($("#chErr").innerHTML = `<div class="err">Informe o nome.</div>`);
+    const fotos = lines(f.fotos.value);
+    if (fotos.some((u) => !/^https?:\/\//i.test(u))) return ($("#chErr").innerHTML = `<div class="err">Os links das fotos precisam começar com https://</div>`);
+    try {
+      await DB.saveChale({
+        id: c.id, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, quartos: f.quartos.value,
+        preco: f.preco.value, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos, ativo: f.ativo.checked,
+      });
+      S.chales = await DB.listChales();
+      render();
+      closeModal();
+      toast("Chalé salvo!");
+    } catch (ex) {
+      console.error(ex);
+      $("#chErr").innerHTML = `<div class="err">Erro ao salvar: ${esc(ex.message)}</div>`;
+    }
+  });
+}

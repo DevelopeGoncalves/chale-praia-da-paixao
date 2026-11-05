@@ -1,0 +1,34 @@
+// =====================================================================
+//  CONFIGURAÇÃO DO SITE
+//  1) Cole abaixo os dados do seu projeto Firebase
+//     (Console Firebase > Configurações do projeto > Seus apps > Web)
+//  2) Ajuste os dados de contato em SITE
+//
+//  Enquanto o apiKey estiver vazio, o site roda em MODO DEMONSTRAÇÃO
+//  (dados salvos só no seu navegador) para você testar tudo.
+// =====================================================================
+
+export const firebaseConfig = {
+  apiKey: "AIzaSyBPjzA1v2tPjVGAbEkDRN32Up93n6RfZNc",
+  authDomain: "chale-praia-da-paixao.firebaseapp.com",
+  projectId: "chale-praia-da-paixao",
+  storageBucket: "chale-praia-da-paixao.firebasestorage.app",
+  messagingSenderId: "1035041517139",
+  appId: "1:1035041517139:web:34efbf14e57898754c60a6",
+};
+
+export const SITE = {
+  nome: "Chalés Praia da Paixão",
+  // WhatsApp com DDI + DDD + número, só dígitos. Ex.: 5573999999999
+  whatsapp: "5500000000000",
+  email: "contato@seudominio.com.br",
+  instagram: "", // ex.: "chalespraiadapaixao" (sem @). Deixe vazio para ocultar
+  endereco: "Praia da Paixão — informe aqui o endereço completo",
+  // Cole aqui o link "Incorporar um mapa" do Google Maps (src do iframe). Opcional.
+  mapaEmbed: "",
+
+  checkInHora: "14:00",
+  checkOutHora: "12:00",
+  minNoites: 1,
+  sinalPercent: 30, // % de sinal solicitado para confirmar a reserva (apenas texto informativo)
+};
