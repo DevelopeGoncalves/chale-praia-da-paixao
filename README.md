@@ -50,3 +50,20 @@ Netlify → **Add new site → Import from Git** → escolha o repositório. Bui
 - Duas pessoas reservando o mesmo período no mesmo segundo: o site confere a disponibilidade antes de gravar, mas o Firestore não impede conflito simultâneo. Todas as reservas entram **pendentes** e você confirma — se houver duplicidade, cancele uma no painel.
 - Fotos: na edição do chalé, clique em **Escolher fotos** (do celular ou computador). Elas são reduzidas automaticamente e guardadas na coleção `fotos` do Firestore (não precisa do Firebase Storage). Links `https://` também funcionam.
 - O pagamento do sinal é combinado pelo WhatsApp (o % está em `SITE.sinalPercent`).
+
+## Segurança
+O que já está protegido:
+- **Regras do Firestore** (`firestore.rules`): visitante só lê chalés/fotos/calendário e só cria pré-reserva **pendente**, com valor, nome do chalé, capacidade, datas (sem passado, até 2 anos, máx. 30 noites) e telefone/e-mail conferidos no servidor. Datas no calendário só são marcadas junto com uma pré-reserva. Dados dos hóspedes: só admins leem.
+- **Admins**: o master (`MASTER_EMAIL`) nunca aparece para os outros e não pode ser criado/alterado/removido por eles; ninguém bloqueia ou remove a si mesmo; admin bloqueado perde o acesso na hora; conta criada fora do painel não entra.
+- **Site**: cabeçalhos de segurança (CSP, HSTS, anti-iframe) no `netlify.toml`; arquivos internos (README, regras, testes) não são publicados; campo isca + limite de envios contra robôs simples; todo texto digitado é escapado (sem injeção de código).
+- **Painel**: senha forte (8+ com letras e números) para novos admins, "Minha senha" para trocar a própria, saída automática após 2 h sem uso.
+
+Testes automáticos das regras (68 casos, incluindo tentativas de ataque):
+```
+cd tests && npm install && npm test
+```
+
+### Recomendado no console (não dá para fazer pelo código)
+1. **Firebase → Authentication → Settings → Password policy**: exigir 8+ caracteres com letras e números.
+2. **App Check (contra robôs/scripts)**: crie uma chave reCAPTCHA v3 em https://www.google.com/recaptcha/admin com o domínio do site, cole a "chave do site" em `SITE.appCheckSiteKey` (`js/config.js`), publique, registre o app em **Firebase → App Check** com a "chave secreta" e, depois de ver as requisições como "verificadas", clique em **Aplicar (Enforce)** no Firestore.
+3. **Plano Blaze com alerta de orçamento**: no plano grátis o Firestore para de responder ao passar de 50 mil leituras/dia (o site ficaria sem chalés). Com tráfego pago, ative o Blaze e crie um alerta de orçamento baixo (Google Cloud → Faturamento → Orçamentos).

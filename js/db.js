@@ -12,7 +12,7 @@
 //   O MASTER (MASTER_EMAIL em config.js) não fica nessa coleção: é reconhecido
 //   pelo e-mail de login, então nenhum admin consegue vê-lo nem apagá-lo.
 
-import { MASTER_EMAIL, firebaseConfig } from "./config.js";
+import { MASTER_EMAIL, SITE, firebaseConfig } from "./config.js";
 import { addDays, eachNight, findConflict, iso, today } from "./utils.js";
 
 export const isDemo = !firebaseConfig.apiKey;
@@ -28,6 +28,15 @@ if (!isDemo) {
   ]);
   appModRef = appMod;
   const app = appMod.initializeApp(firebaseConfig);
+  if (SITE.appCheckSiteKey) {
+    // só aceita acessos vindos do site de verdade (bloqueia scripts/robôs quando ativado no console)
+    try {
+      const ac = await import(`${base}/firebase-app-check.js`);
+      ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(SITE.appCheckSiteKey), isTokenAutoRefreshEnabled: true });
+    } catch (e) {
+      console.warn("App Check não iniciou", e);
+    }
+  }
   fs = fsMod;
   au = auMod;
   db = fs.getFirestore(app);
@@ -111,9 +120,10 @@ export async function saveChale(c) {
 export const isFotoRef = (s) => typeof s === "string" && s.startsWith("foto:");
 const fotoCache = new Map();
 
-/** "foto:<id>" -> imagem guardada; link https -> o próprio link */
-export function fotoSrc(ref) {
+/** "foto:<id>" -> imagem guardada; link https -> o próprio link. mini=true usa a versão pequena (cards) */
+export function fotoSrc(ref, mini = false) {
   if (!isFotoRef(ref)) return Promise.resolve(ref || "");
+  if (mini) return fotoSrc(ref + "_m").then((s) => s || fotoSrc(ref));
   const id = ref.slice(5);
   if (!fotoCache.has(id)) {
     const p = (async () => {
@@ -135,19 +145,20 @@ export function hydrateFotos(root = document) {
   root.querySelectorAll("[data-foto]").forEach(async (el) => {
     const ref = el.dataset.foto;
     el.removeAttribute("data-foto");
-    const src = await fotoSrc(ref);
+    const src = await fotoSrc(ref, el.hasAttribute("data-mini"));
     if (!src) return;
     if (el.tagName === "IMG") el.src = src;
     else el.style.backgroundImage = `url(${JSON.stringify(src)})`;
   });
 }
 
-/** Guarda uma imagem (data URL já comprimida) e devolve a referência "foto:<id>" */
-export async function uploadFoto(dataUrl) {
+/** Guarda uma imagem (data URL já comprimida) + miniatura e devolve a referência "foto:<id>" */
+export async function uploadFoto(dataUrl, mini = "") {
   if (isDemo) {
     const all = LS.get("fotos", {});
     const id = uid();
     all[id] = dataUrl;
+    if (mini) all[id + "_m"] = mini;
     try {
       LS.set("fotos", all);
     } catch {
@@ -157,13 +168,17 @@ export async function uploadFoto(dataUrl) {
     return "foto:" + id;
   }
   const ref = fs.doc(fs.collection(db, "fotos"));
-  await fs.setDoc(ref, { data: dataUrl, criadoEm: fs.serverTimestamp() });
+  const b = fs.writeBatch(db);
+  b.set(ref, { data: dataUrl, criadoEm: fs.serverTimestamp() });
+  if (mini) b.set(fs.doc(db, "fotos", ref.id + "_m"), { data: mini, criadoEm: fs.serverTimestamp() });
+  await b.commit();
   fotoCache.set(ref.id, Promise.resolve(dataUrl));
+  if (mini) fotoCache.set(ref.id + "_m", Promise.resolve(mini));
   return "foto:" + ref.id;
 }
 
 export async function deleteFotos(refs = []) {
-  const ids = refs.filter(isFotoRef).map((r) => r.slice(5));
+  const ids = refs.filter(isFotoRef).flatMap((r) => [r.slice(5), r.slice(5) + "_m"]);
   if (!ids.length) return;
   ids.forEach((i) => fotoCache.delete(i));
   if (isDemo) {
@@ -180,10 +195,12 @@ export async function deleteChale(id) {
 }
 
 // ---------------------------------------------------------------- OCUPAÇÃO / RESERVAS
-/** Datas ocupadas (público). Retorna [{id, chaleId, checkIn, checkOut, status}] */
+/** Datas ocupadas a partir de hoje (público). Retorna [{id, chaleId, checkIn, checkOut, status}] */
 export async function listOcupacao() {
-  if (isDemo) return LS.get("reservas", []).filter((r) => r.status !== "cancelada").map((r) => ({ id: r.id, ...ocupDoc(r) }));
-  const snap = await fs.getDocs(fs.collection(db, "ocupacao"));
+  const t = today();
+  if (isDemo) return LS.get("reservas", []).filter((r) => r.status !== "cancelada" && r.checkOut >= t).map((r) => ({ id: r.id, ...ocupDoc(r) }));
+  // só o que ainda não terminou: economiza leituras (cota grátis do Firebase) conforme o histórico cresce
+  const snap = await fs.getDocs(fs.query(fs.collection(db, "ocupacao"), fs.where("checkOut", ">=", t)));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
@@ -320,6 +337,17 @@ export function onAuth(cb) {
   });
 }
 
+/** Troca a senha de quem está logado (pede a senha atual) */
+export async function changePassword(atual, nova) {
+  if (isDemo) {
+    if (atual !== "demo123") throw Object.assign(new Error("Senha atual incorreta."), { code: "auth/wrong-password" });
+    return;
+  }
+  const u = auth.currentUser;
+  await au.reauthenticateWithCredential(u, au.EmailAuthProvider.credential(u.email, atual));
+  await au.updatePassword(u, nova);
+}
+
 export async function resetPassword(email) {
   if (isDemo) return;
   await au.sendPasswordResetEmail(auth, email);
@@ -363,7 +391,8 @@ export async function createUsuario({ nome, email, senha }) {
     const msgs = {
       "auth/email-already-in-use": "Esse e-mail já tem conta. Se for um usuário removido, crie com outro e-mail ou apague a conta antiga no Firebase (Authentication → Users).",
       "auth/invalid-email": "E-mail inválido.",
-      "auth/weak-password": "Senha fraca: use pelo menos 6 caracteres.",
+      "auth/weak-password": "Senha fraca: use pelo menos 8 caracteres, com letras e números.",
+      "auth/password-does-not-meet-requirements": "A senha não atende às regras de senha do Firebase (use 8+ caracteres com letras e números).",
       "auth/operation-not-allowed": "Criação de contas desativada no Firebase (Authentication → Settings → User actions).",
     };
     throw new Error(msgs[e.code] || e.message);

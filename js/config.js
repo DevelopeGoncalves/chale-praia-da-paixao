@@ -36,4 +36,9 @@ export const SITE = {
   checkOutHora: "12:00",
   minNoites: 1,
   sinalPercent: 30, // % de sinal solicitado para confirmar a reserva (apenas texto informativo)
+  maxNoites: 30, // máximo de noites numa pré-reserva pelo site (as regras do Firestore também limitam a 30)
+
+  // Proteção contra robôs (Firebase App Check + reCAPTCHA v3). Opcional, mas recomendado com tráfego pago.
+  // Cole aqui a "chave do site" do reCAPTCHA v3 (passo a passo no README). Vazio = desligado.
+  appCheckSiteKey: "",
 };

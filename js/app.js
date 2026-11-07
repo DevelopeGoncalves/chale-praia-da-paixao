@@ -1,7 +1,7 @@
 import { SITE } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
 import { createReserva, hydrateFotos, isDemo, listChales, listOcupacao } from "./db.js";
-import { $, $$, brl, busyNights, dateBR, esc, icon, maskPhone, nightsBetween, toast, waLink } from "./utils.js";
+import { $, $$, addDays, brl, busyNights, dateBR, esc, icon, maskPhone, nightsBetween, today, waLink } from "./utils.js";
 
 const state = { chales: [], ocup: [], chale: null };
 let cal;
@@ -60,7 +60,7 @@ function renderChales() {
       (c) => `
     <article class="card">
       <div class="card-img">
-        ${c.fotos?.[0] ? `<img data-foto="${esc(c.fotos[0])}" alt="${esc(c.nome)}" />` : phImg(c)}
+        ${c.fotos?.[0] ? `<img data-foto="${esc(c.fotos[0])}" data-mini alt="${esc(c.nome)}" />` : phImg(c)}
         <span class="tag">até ${c.capacidade} pessoas</span>
       </div>
       <div class="card-body">
@@ -156,6 +156,23 @@ function updateSummary() {
 // ---------- envio ----------
 $("#fTel").addEventListener("input", (e) => (e.target.value = maskPhone(e.target.value)));
 
+// proteção simples contra robôs e envios repetidos (as regras do Firestore validam o resto)
+const pageOpenedAt = Date.now();
+const SENT_KEY = "cpp_envios";
+function recentSends() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SENT_KEY) || "[]");
+    return list.filter((t) => Date.now() - t < 3600000);
+  } catch {
+    return [];
+  }
+}
+function markSent() {
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify([...recentSends(), Date.now()]));
+  } catch {}
+}
+
 $("#form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = (m) => ($("#formErr").innerHTML = m ? `<div class="err" role="alert">${esc(m)}</div>` : "");
@@ -164,28 +181,41 @@ $("#form").addEventListener("submit", async (e) => {
   const c = state.chale;
   const nome = $("#fNome").value.trim();
   const tel = $("#fTel").value.trim();
+  const email = $("#fEmail").value.trim();
+  if ($("#fSite").value || Date.now() - pageOpenedAt < 3000) return err("Não foi possível enviar agora. Tente novamente em alguns segundos.");
+  if (recentSends().length >= 3) return err("Você já enviou várias pré-reservas na última hora. Fale com a gente pelo WhatsApp!");
   if (!c) return err("Escolha um chalé.");
   if (!checkIn || !checkOut) return err("Selecione a data de entrada e de saída no calendário.");
   const noites = nightsBetween(checkIn, checkOut);
   if (noites < SITE.minNoites) return err(`Mínimo de ${SITE.minNoites} noite(s).`);
+  if (noites > (SITE.maxNoites || 30)) return err(`Pelo site o máximo é ${SITE.maxNoites || 30} noites. Para estadias maiores, chame no WhatsApp.`);
+  if (checkIn > addDays(today(), 729)) return err("Ainda não abrimos reservas para essa data. Chame no WhatsApp!");
   if (nome.length < 3) return err("Informe seu nome completo.");
   if (tel.replace(/\D/g, "").length < 10) return err("Informe um WhatsApp válido com DDD.");
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err("E-mail inválido (ou deixe em branco).");
 
   const btn = $("#submitBtn");
   btn.disabled = true;
   btn.textContent = "Enviando…";
   const dados = {
     chaleId: c.id, chaleNome: c.nome, checkIn, checkOut, noites, hospedes: Number($("#fHosp").value),
-    nome, telefone: tel, email: $("#fEmail").value.trim(), obs: $("#fObs").value.trim(), total: noites * c.preco,
+    nome, telefone: tel, email, obs: $("#fObs").value.trim(), total: noites * c.preco,
   };
   try {
     await createReserva(dados);
+    markSent();
     showSuccess(dados);
     await refreshOcup();
   } catch (ex) {
     console.error(ex);
-    err(ex.code === "conflict" ? ex.message : "Não foi possível enviar agora. Tente novamente ou chame no WhatsApp.");
-    if (ex.code === "conflict") await refreshOcup();
+    if (ex.code === "conflict") {
+      err(ex.message);
+      await refreshOcup();
+    } else if (ex.code === "permission-denied") {
+      // normalmente: valor/nome do chalé mudou enquanto a página estava aberta
+      err("Os dados do chalé foram atualizados. Confira o valor e envie de novo.");
+      await reloadChales();
+    } else err("Não foi possível enviar agora. Tente novamente ou chame no WhatsApp.");
   } finally {
     btn.disabled = false;
     btn.textContent = "Enviar pré-reserva";
@@ -216,6 +246,21 @@ function showSuccess(d) {
   updateSummary();
   $("#again").addEventListener("click", () => { ok.hidden = true; $("#formView").hidden = false; });
   $("#formPanel").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+async function reloadChales() {
+  try {
+    state.chales = await listChales({ onlyActive: true });
+    renderChales();
+    renderPick();
+    // mantém as datas escolhidas, só atualiza valor/nome do chalé
+    const c = state.chales.find((x) => x.id === state.chale?.id) || null;
+    state.chale = c;
+    if (c) $(`#pick input[value="${CSS.escape(c.id)}"]`).checked = true;
+    updateSummary();
+  } catch (e) {
+    console.error(e);
+  }
 }
 
 async function refreshOcup() {

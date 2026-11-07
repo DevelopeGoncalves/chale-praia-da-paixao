@@ -24,6 +24,20 @@ $("#demoHint").hidden = !DB.isDemo;
 $("#demoBar").hidden = !DB.isDemo;
 $("#resetDemo").onclick = () => confirm("Restaurar os dados de exemplo? Isso apaga o que você criou na demonstração.") && DB.resetDemo();
 $("#logoutBtn").innerHTML = `${icon("logout", 16)} Sair`;
+$("#passBtn").innerHTML = `${icon("lock", 16)} Minha senha`;
+
+// senha forte: 8+ caracteres, com letras e números
+const senhaFraca = (s) => s.length < 8 || !/[a-zA-Z]/.test(s) || !/[0-9]/.test(s);
+const SENHA_REGRA = "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
+
+// sai sozinho depois de 2 horas sem uso (protege computador/celular esquecido aberto)
+let idleTimer;
+const IDLE_MS = 2 * 60 * 60 * 1000;
+function armIdle() {
+  clearTimeout(idleTimer);
+  if (S.user) idleTimer = setTimeout(() => { toast("Sessão encerrada por inatividade.", "warn"); DB.logout(); }, IDLE_MS);
+}
+["click", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, armIdle, { passive: true }));
 
 DB.onAuth((user, msg, type = "err") => {
   if (!user) {
@@ -35,6 +49,7 @@ DB.onAuth((user, msg, type = "err") => {
     return;
   }
   S.user = user;
+  armIdle();
   $("#loginView").hidden = true;
   $("#appView").hidden = false;
   $("#userEmail").textContent = user.email;
@@ -50,13 +65,53 @@ $("#loginForm").addEventListener("submit", async (e) => {
     await DB.login($("#lEmail").value.trim(), $("#lPass").value);
     if (DB.isDemo) location.reload();
   } catch (ex) {
-    const bad = /invalid|wrong|user-not-found|credential/i.test(ex.code + ex.message);
-    $("#loginMsg").innerHTML = `<div class="err">${esc(bad ? "E-mail ou senha incorretos." : ex.message)}</div>`;
+    const code = String(ex.code || "");
+    const msg = /too-many-requests/.test(code)
+      ? "Muitas tentativas erradas. Por segurança, espere alguns minutos ou use \"Esqueci minha senha\"."
+      : /invalid|wrong|user-not-found|credential|user-disabled/i.test(code + ex.message)
+        ? "E-mail ou senha incorretos."
+        : /network/.test(code)
+          ? "Sem conexão. Verifique a internet e tente de novo."
+          : "Não foi possível entrar agora. Tente de novo.";
+    $("#loginMsg").innerHTML = `<div class="err">${esc(msg)}</div>`;
   } finally {
     btn.disabled = false;
   }
 });
 $("#logoutBtn").onclick = () => DB.logout();
+$("#passBtn").onclick = () => {
+  openModal(`${head("Trocar minha senha")}
+    <form id="pwForm" novalidate>
+      <div id="pwErr"></div>
+      <div class="field"><label for="pwAtual">Senha atual</label><input id="pwAtual" type="password" autocomplete="current-password" /></div>
+      <div class="field"><label for="pwNova">Nova senha</label><input id="pwNova" type="password" autocomplete="new-password" /><span class="hint">${SENHA_REGRA}</span></div>
+      <div class="field"><label for="pwNova2">Repita a nova senha</label><input id="pwNova2" type="password" autocomplete="new-password" /></div>
+      <button class="btn btn-sun" style="width:100%" type="submit">Salvar nova senha</button>
+    </form>`);
+  $("#pwForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = (m) => ($("#pwErr").innerHTML = `<div class="err">${esc(m)}</div>`);
+    const atual = $("#pwAtual").value;
+    const nova = $("#pwNova").value;
+    if (!atual) return err("Digite a senha atual.");
+    if (senhaFraca(nova)) return err(SENHA_REGRA);
+    if (nova !== $("#pwNova2").value) return err("As duas senhas novas não são iguais.");
+    if (nova === atual) return err("A nova senha precisa ser diferente da atual.");
+    const btn = e.target.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+      await DB.changePassword(atual, nova);
+      closeModal();
+      toast("Senha alterada!");
+    } catch (ex) {
+      console.error(ex);
+      const code = String(ex.code || "");
+      err(/wrong|invalid|credential/.test(code) ? "Senha atual incorreta." : /too-many/.test(code) ? "Muitas tentativas. Espere alguns minutos." : /weak|password-does-not-meet/.test(code) ? SENHA_REGRA : "Não foi possível trocar a senha agora.");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+};
 $("#forgotBtn").onclick = async () => {
   const email = $("#lEmail").value.trim();
   if (!email) return ($("#loginMsg").innerHTML = `<div class="err">Digite seu e-mail no campo acima e clique de novo em "Esqueci minha senha".</div>`);
@@ -321,7 +376,7 @@ function renderUsuarios() {
             <div id="uErr"></div>
             <div class="field"><label for="uNome">Nome</label><input id="uNome" maxlength="80" autocomplete="off" /></div>
             <div class="field"><label for="uEmail">E-mail (login)</label><input id="uEmail" type="email" maxlength="120" autocomplete="off" /></div>
-            <div class="field"><label for="uSenha">Senha inicial</label><input id="uSenha" type="text" minlength="6" maxlength="60" autocomplete="new-password" /><span class="hint">Mínimo 6 caracteres. Passe a senha para a pessoa; ela pode trocar depois em "Esqueci minha senha".</span></div>
+            <div class="field"><label for="uSenha">Senha inicial</label><input id="uSenha" type="text" minlength="8" maxlength="60" autocomplete="new-password" /><span class="hint">Mínimo 8 caracteres, com letras e números. Passe a senha para a pessoa; ela pode trocar depois em "Minha senha".</span></div>
             <button class="btn btn-sun" style="width:100%" id="uBtn" type="submit">${icon("plus", 16)} Criar administrador</button>
           </form>
         </div>
@@ -361,7 +416,7 @@ async function onCreateUsuario(e) {
   const senha = $("#uSenha").value;
   if (nome.length < 2) return err("Informe o nome.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("Informe um e-mail válido.");
-  if (senha.length < 6) return err("A senha precisa ter pelo menos 6 caracteres.");
+  if (senhaFraca(senha)) return err(SENHA_REGRA);
   const btn = $("#uBtn");
   btn.disabled = true;
   try {
@@ -626,7 +681,7 @@ function openChaleForm(c = {}) {
     $("#fotoMsg").textContent = "Preparando fotos…";
     for (const file of files) {
       try {
-        fotos.push({ data: await compressImage(file) });
+        fotos.push({ data: await compressImage(file), mini: await compressImage(file, 640, 150000) });
         drawFotos();
       } catch (ex) {
         console.error(ex);
@@ -654,8 +709,9 @@ function openChaleForm(c = {}) {
       for (const p of fotos) {
         if (!p.data) continue;
         btn.textContent = `Enviando fotos… ${++feitas}/${novas}`;
-        p.ref = await DB.uploadFoto(p.data);
+        p.ref = await DB.uploadFoto(p.data, p.mini);
         delete p.data;
+        delete p.mini;
       }
       btn.textContent = "Salvando…";
       const refs = fotos.map((p) => p.ref);
