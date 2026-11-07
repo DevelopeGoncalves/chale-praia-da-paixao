@@ -17,15 +17,16 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('ativo', true) != false);
     }
 
-    // Lista de administradores: só o master vê e altera. Cada admin só lê o próprio documento.
+    // Lista de administradores: master e admins veem e criam. Ninguém bloqueia/remove a si mesmo.
+    // O master não está nesta coleção, então nenhum admin consegue vê-lo nem apagá-lo.
     match /admins/{uid} {
-      allow read: if isMaster() || (request.auth != null && request.auth.uid == uid);
-      allow create: if isMaster()
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['nome', 'email', 'ativo', 'criadoEm'])
         && request.resource.data.email != 'alexgoncalves_21@hotmail.com';
-      allow update: if isMaster()
+      allow update: if isAdmin() && request.auth.uid != uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'ativo']);
-      allow delete: if isMaster();
+      allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
     // Chalés: qualquer pessoa vê, só o admin altera

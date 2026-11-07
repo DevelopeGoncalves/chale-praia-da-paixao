@@ -73,10 +73,8 @@ async function start() {
   if (S.started) return;
   S.started = true;
   buildShell();
-  if (S.user?.master) {
-    $('[data-tab="usuarios"]').hidden = false;
-    loadUsuarios();
-  }
+  $('[data-tab="usuarios"]').hidden = false;
+  loadUsuarios();
   try {
     S.chales = await DB.listChales();
   } catch (e) {
@@ -135,7 +133,6 @@ function buildShell() {
 }
 
 function setTab(t) {
-  if (t === "usuarios" && !S.user?.master) return;
   S.tab = t;
   $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   ["painel", "reservas", "calendario", "chales", "usuarios"].forEach((x) => ($(`#tab-${x}`).hidden = x !== t));
@@ -300,7 +297,7 @@ function renderChales() {
     }</div>`;
 }
 
-// ======================================================= USUÁRIOS (só o master)
+// ======================================================= USUÁRIOS (o master nunca aparece na lista)
 async function loadUsuarios() {
   try {
     S.usuarios = await DB.listUsuarios();
@@ -312,7 +309,6 @@ async function loadUsuarios() {
 }
 
 function renderUsuarios() {
-  if (!S.user?.master) return;
   const box = $("#tab-usuarios");
   if (!$("#uForm")) {
     box.innerHTML = `
@@ -330,7 +326,7 @@ function renderUsuarios() {
         </div>
         <div class="box">
           <h3>Administradores</h3>
-          <p class="muted" style="margin-bottom:8px">Administradores gerenciam reservas, calendário e chalés. Só você (master) vê esta aba, e o seu usuário não aparece para eles.</p>
+          <p class="muted" style="margin-bottom:8px">Administradores gerenciam reservas, calendário e chalés. Qualquer administrador pode criar outros.${S.user?.master ? " O seu usuário master não aparece para eles." : ""}</p>
           <div id="uList"></div>
         </div>
       </div>`;
@@ -341,13 +337,14 @@ function renderUsuarios() {
         .map((u) => {
           const id = esc(u.id);
           const off = u.ativo === false;
+          const eu = u.id === S.user?.uid || (u.email || "").toLowerCase() === (S.user?.email || "").toLowerCase();
           return `<div class="mini user-row ${off ? "off" : ""}">
         <div><b>${esc(u.nome || "(sem nome)")}</b><small>${esc(u.email || "e-mail não informado · " + u.id)}</small>
           <span class="st ${off ? "st-cancelada" : "st-confirmada"}" style="margin-top:4px">${off ? "Bloqueado" : "Ativo"}</span></div>
         <div style="display:flex;gap:6px">
-          ${u.email ? `<button class="ib" title="Enviar link para nova senha" data-act="u-reset" data-id="${id}">${icon("mail", 17)}</button>` : ""}
+          ${eu ? `<span class="muted" style="font-weight:700">Você</span>` : `${u.email ? `<button class="ib" title="Enviar link para nova senha" data-act="u-reset" data-id="${id}">${icon("mail", 17)}</button>` : ""}
           ${off ? `<button class="ib ok" title="Reativar acesso" data-act="u-on" data-id="${id}">${icon("check", 17)}</button>` : `<button class="ib" title="Bloquear acesso" data-act="u-off" data-id="${id}">${icon("lock", 17)}</button>`}
-          <button class="ib no" title="Remover acesso" data-act="u-del" data-id="${id}">${icon("trash", 17)}</button>
+          <button class="ib no" title="Remover acesso" data-act="u-del" data-id="${id}">${icon("trash", 17)}</button>`}
         </div></div>`;
         })
         .join("")
@@ -381,7 +378,7 @@ async function onCreateUsuario(e) {
 
 async function usuarioAction(act, id) {
   const u = S.usuarios.find((x) => x.id === id);
-  if (!u || !S.user?.master) return;
+  if (!u || u.id === S.user?.uid) return;
   const quem = u.nome || u.email;
   if (act === "u-reset") {
     await DB.resetPassword(u.email);

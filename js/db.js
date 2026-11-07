@@ -5,7 +5,7 @@
 //   reservas/{id}    -> dados completos do hóspede (SÓ o admin lê)
 //   ocupacao/{id}    -> só datas + status (leitura pública, usada no calendário do site)
 //                       (mesmo id da reserva)
-//   admins/{uid}     -> administradores (criados pelo MASTER na aba "Usuários")
+//   admins/{uid}     -> administradores (criados na aba "Usuários" do painel)
 //                       { nome, email, ativo, criadoEm }
 //   O MASTER (MASTER_EMAIL em config.js) não fica nessa coleção: é reconhecido
 //   pelo e-mail verificado, então nenhum admin consegue vê-lo nem apagá-lo.
@@ -268,7 +268,7 @@ export async function resetPassword(email) {
   await au.sendPasswordResetEmail(auth, email);
 }
 
-// ------------------------------------------------ USUÁRIOS (só o MASTER)
+// ------------------------------------------------ USUÁRIOS (master e admins; o master nunca aparece)
 export async function listUsuarios() {
   let list;
   if (isDemo) list = LS.get("usuarios", []);
@@ -284,7 +284,7 @@ export async function listUsuarios() {
 }
 
 let creatorAuth;
-/** Cria a conta (e-mail/senha) e dá acesso ao painel, sem deslogar o master */
+/** Cria a conta (e-mail/senha) e dá acesso ao painel, sem deslogar quem está criando */
 export async function createUsuario({ nome, email, senha }) {
   email = email.trim().toLowerCase();
   if (isMasterEmail(email)) throw new Error("Esse e-mail é o do usuário master.");
@@ -295,7 +295,7 @@ export async function createUsuario({ nome, email, senha }) {
     return LS.set("usuarios", list);
   }
   if (!creatorAuth) {
-    // segunda instância do Firebase só para criar contas (a sessão do master continua)
+    // segunda instância do Firebase só para criar contas (a sessão atual continua)
     const app2 = appModRef.initializeApp(firebaseConfig, "criador-usuarios");
     creatorAuth = au.initializeAuth(app2, { persistence: au.inMemoryPersistence });
   }

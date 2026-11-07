@@ -17,7 +17,7 @@ export const firebaseConfig = {
   appId: "1:1035041517139:web:34efbf14e57898754c60a6",
 };
 
-// Usuário MASTER: dono do sistema. Só ele vê e gerencia a aba "Usuários".
+// Usuário MASTER: dono do sistema.
 // Ele não aparece para os outros administradores e não pode ser apagado pelo painel.
 // (o mesmo e-mail está em firestore.rules — se trocar aqui, troque lá também)
 export const MASTER_EMAIL = "alexgoncalves_21@hotmail.com";
