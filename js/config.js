@@ -18,7 +18,7 @@ export const firebaseConfig = {
 };
 
 export const SITE = {
-  nome: "Chalés Praia da Paixão",
+  nome: "Pousada Encanto do Sol",
   // WhatsApp com DDI + DDD + número, só dígitos. Ex.: 5573999999999
   whatsapp: "5500000000000",
   email: "contato@seudominio.com.br",

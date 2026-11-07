@@ -10,7 +10,7 @@ let cal;
 $$("[data-ic]").forEach((el) => (el.innerHTML = icon(el.dataset.ic, Number(el.dataset.s) || 22)));
 $("#year").textContent = new Date().getFullYear();
 $("#fab").innerHTML = icon("chat", 28);
-$("#fab").href = waLink(SITE.whatsapp, "Olá! Vim pelo site dos Chalés Praia da Paixão e gostaria de informações.");
+$("#fab").href = waLink(SITE.whatsapp, "Olá! Vim pelo site da Pousada Encanto do Sol e gostaria de informações.");
 $("#heroBadges").innerHTML = `
   <span class="chip">${icon("clock", 16)} Check-in ${esc(SITE.checkInHora)}</span>
   <span class="chip">${icon("clock", 16)} Check-out ${esc(SITE.checkOutHora)}</span>

@@ -129,7 +129,7 @@ function render() {
   const c = $('[data-cnt="reservas"]');
   c.hidden = !pend;
   c.textContent = pend;
-  document.title = (pend ? `(${pend}) ` : "") + "Painel · Chalés Praia da Paixão";
+  document.title = (pend ? `(${pend}) ` : "") + "Painel · Pousada Encanto do Sol";
   $("#fChale").innerHTML = `<option value="">Todos os chalés</option>` + S.chales.map((c) => `<option value="${esc(c.id)}" ${S.filtro.chale === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
   ({ painel: renderPainel, reservas: renderReservas, calendario: renderCal, chales: renderChales })[S.tab]();
 }
@@ -187,7 +187,7 @@ function renderReservas() {
 
 function waMsg(r) {
   const nome = (r.nome || "").split(" ")[0];
-  const base = `Olá, ${nome}! Aqui é dos ${SITE.nome}.`;
+  const base = `Olá, ${nome}! Aqui é da ${SITE.nome}.`;
   const dados = `${r.chaleNome}, de ${dateBR(r.checkIn)} a ${dateBR(r.checkOut)} (${r.noites} noite${r.noites > 1 ? "s" : ""}), total ${brl(r.total)}`;
   if (r.status === "confirmada") return `${base} Sua reserva está *confirmada*! 🌴\n${dados}.\nCheck-in a partir das ${SITE.checkInHora} e check-out até as ${SITE.checkOutHora}. Mal podemos esperar por você!`;
   if (r.status === "cancelada") return `${base} Sua reserva (${dados}) foi cancelada. Qualquer dúvida, estamos à disposição.`;

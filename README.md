@@ -1,4 +1,4 @@
-# Chalés Praia da Paixão
+# Pousada Encanto do Sol
 
 Site de apresentação + reservas online + painel administrativo.
 HTML/CSS/JS puro (sem build) + Firebase (Firestore e Authentication). Publicação: GitHub (privado) → Netlify.
