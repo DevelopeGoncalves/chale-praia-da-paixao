@@ -5,6 +5,8 @@
 //   reservas/{id}    -> dados completos do hóspede (SÓ o admin lê)
 //   ocupacao/{id}    -> só datas + status (leitura pública, usada no calendário do site)
 //                       (mesmo id da reserva)
+//   fotos/{id}       -> fotos enviadas pelo painel (imagem comprimida em texto, leitura pública)
+//                       no chalé aparecem como "foto:<id>"; links https:// também funcionam
 //   admins/{uid}     -> administradores (criados na aba "Usuários" do painel)
 //                       { nome, email, ativo, criadoEm }
 //   O MASTER (MASTER_EMAIL em config.js) não fica nessa coleção: é reconhecido
@@ -103,6 +105,73 @@ export async function saveChale(c) {
   const ref = c.id ? fs.doc(db, "chales", c.id) : fs.doc(fs.collection(db, "chales"));
   await fs.setDoc(ref, data);
   return ref.id;
+}
+
+// ---------------------------------------------------------------- FOTOS
+export const isFotoRef = (s) => typeof s === "string" && s.startsWith("foto:");
+const fotoCache = new Map();
+
+/** "foto:<id>" -> imagem guardada; link https -> o próprio link */
+export function fotoSrc(ref) {
+  if (!isFotoRef(ref)) return Promise.resolve(ref || "");
+  const id = ref.slice(5);
+  if (!fotoCache.has(id)) {
+    const p = (async () => {
+      if (isDemo) return LS.get("fotos", {})[id] || "";
+      const snap = await fs.getDoc(fs.doc(db, "fotos", id));
+      return snap.exists() ? snap.data().data || "" : "";
+    })().catch((e) => {
+      console.warn(e);
+      fotoCache.delete(id);
+      return "";
+    });
+    fotoCache.set(id, p);
+  }
+  return fotoCache.get(id);
+}
+
+/** Preenche <img data-foto> (src) e outros elementos com data-foto (imagem de fundo) */
+export function hydrateFotos(root = document) {
+  root.querySelectorAll("[data-foto]").forEach(async (el) => {
+    const ref = el.dataset.foto;
+    el.removeAttribute("data-foto");
+    const src = await fotoSrc(ref);
+    if (!src) return;
+    if (el.tagName === "IMG") el.src = src;
+    else el.style.backgroundImage = `url(${JSON.stringify(src)})`;
+  });
+}
+
+/** Guarda uma imagem (data URL já comprimida) e devolve a referência "foto:<id>" */
+export async function uploadFoto(dataUrl) {
+  if (isDemo) {
+    const all = LS.get("fotos", {});
+    const id = uid();
+    all[id] = dataUrl;
+    try {
+      LS.set("fotos", all);
+    } catch {
+      throw new Error("Sem espaço no navegador para mais fotos (modo demonstração).");
+    }
+    fotoCache.set(id, Promise.resolve(dataUrl));
+    return "foto:" + id;
+  }
+  const ref = fs.doc(fs.collection(db, "fotos"));
+  await fs.setDoc(ref, { data: dataUrl, criadoEm: fs.serverTimestamp() });
+  fotoCache.set(ref.id, Promise.resolve(dataUrl));
+  return "foto:" + ref.id;
+}
+
+export async function deleteFotos(refs = []) {
+  const ids = refs.filter(isFotoRef).map((r) => r.slice(5));
+  if (!ids.length) return;
+  ids.forEach((i) => fotoCache.delete(i));
+  if (isDemo) {
+    const all = LS.get("fotos", {});
+    ids.forEach((i) => delete all[i]);
+    return LS.set("fotos", all);
+  }
+  await Promise.all(ids.map((i) => fs.deleteDoc(fs.doc(db, "fotos", i)).catch(console.warn)));
 }
 
 export async function deleteChale(id) {

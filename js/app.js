@@ -1,6 +1,6 @@
 import { SITE } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
-import { createReserva, isDemo, listChales, listOcupacao } from "./db.js";
+import { createReserva, hydrateFotos, isDemo, listChales, listOcupacao } from "./db.js";
 import { $, $$, brl, busyNights, dateBR, esc, icon, maskPhone, nightsBetween, toast, waLink } from "./utils.js";
 
 const state = { chales: [], ocup: [], chale: null };
@@ -60,7 +60,7 @@ function renderChales() {
       (c) => `
     <article class="card">
       <div class="card-img">
-        ${c.fotos?.[0] ? `<img src="${esc(c.fotos[0])}" alt="${esc(c.nome)}" loading="lazy" />` : phImg(c)}
+        ${c.fotos?.[0] ? `<img data-foto="${esc(c.fotos[0])}" alt="${esc(c.nome)}" />` : phImg(c)}
         <span class="tag">até ${c.capacidade} pessoas</span>
       </div>
       <div class="card-body">
@@ -79,6 +79,7 @@ function renderChales() {
     </article>`
     )
     .join("");
+  hydrateFotos(grid);
 }
 
 $("#chalesGrid").addEventListener("click", (e) => {
@@ -93,11 +94,12 @@ function openDetails(id) {
   if (!c) return;
   $("#modal").innerHTML = `
     <div class="modal-head"><h3 id="mTitle">${esc(c.nome)}</h3><button class="x" data-close aria-label="Fechar">${icon("x")}</button></div>
-    ${c.fotos?.length ? `<div style="display:grid;gap:8px;margin-bottom:14px">${c.fotos.map((f) => `<img src="${esc(f)}" alt="${esc(c.nome)}" style="border-radius:14px;width:100%" loading="lazy" />`).join("")}</div>` : ""}
+    ${c.fotos?.length ? `<div style="display:grid;gap:8px;margin-bottom:14px">${c.fotos.map((f) => `<img data-foto="${esc(f)}" alt="${esc(c.nome)}" style="border-radius:14px;width:100%;min-height:120px;background:var(--areia-2)" />`).join("")}</div>` : ""}
     <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
     <p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>
     <div class="amen" style="margin-bottom:18px">${(c.comodidades || []).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
     <div class="card-foot"><div class="price"><small>diária</small><b>${brl(c.preco)}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>`;
+  hydrateFotos($("#modal"));
   openModal();
 }
 function openModal() { $("#modalBg").classList.add("open"); }

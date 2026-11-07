@@ -285,7 +285,7 @@ function renderChales() {
         ? S.chales
             .map(
               (c) => `<div class="ch ${c.ativo === false ? "off" : ""}">
-      <div class="pic" style="${c.fotos?.[0] ? `background-image:url('${esc(c.fotos[0])}')` : ""}"></div>
+      <div class="pic" ${c.fotos?.[0] ? `data-foto="${esc(c.fotos[0])}"` : ""}></div>
       <div class="in"><h3>${esc(c.nome)}</h3>
         <p class="muted">${c.capacidade} hóspedes · ${c.quartos} quarto(s) · <b>${brl(c.preco)}</b>/noite</p>
         ${c.ativo === false ? `<span class="st st-cancelada">Oculto no site</span>` : `<span class="st st-confirmada">Visível no site</span>`}
@@ -295,6 +295,7 @@ function renderChales() {
             .join("")
         : `<div class="empty">Nenhum chalé cadastrado ainda. Clique em "Novo chalé".</div>`
     }</div>`;
+  DB.hydrateFotos($("#tab-chales"));
 }
 
 // ======================================================= USUÁRIOS (o master nunca aparece na lista)
@@ -431,7 +432,9 @@ async function onAction(e) {
       case "edit-chale": openChaleForm(chaleById(id)); break;
       case "del-chale":
         if (confirm("Excluir este chalé? As reservas existentes continuam no histórico.")) {
+          const fotosDoChale = chaleById(id)?.fotos || [];
           await DB.deleteChale(id);
+          await DB.deleteFotos(fotosDoChale);
           S.chales = await DB.listChales();
           render();
           toast("Chalé excluído.");
@@ -572,24 +575,95 @@ function openChaleForm(c = {}) {
         <div class="field"><label>Ordem na lista</label><input type="number" name="ordem" min="1" value="${c.ordem || S.chales.length + 1}" /></div>
       </div>
       <div class="field"><label>Comodidades <span class="hint">(uma por linha)</span></label><textarea name="comodidades">${esc((c.comodidades || []).join("\n"))}</textarea></div>
-      <div class="field"><label>Fotos <span class="hint">(links https das imagens, um por linha; a primeira é a capa)</span></label><textarea name="fotos">${esc((c.fotos || []).join("\n"))}</textarea></div>
+      <div class="field"><label>Fotos <span class="hint">(a primeira é a capa)</span></label>
+        <div class="fotos-ed" id="fotosEd"></div>
+        <div class="fotos-add">
+          <label class="btn btn-sun btn-sm">${icon("plus", 15)} Escolher fotos<input type="file" id="fotoFile" accept="image/*" multiple hidden /></label>
+          <input id="fotoLink" type="url" placeholder="ou cole um link https://" />
+          <button type="button" class="btn btn-ghost btn-sm" id="fotoLinkBtn">Adicionar link</button>
+        </div>
+        <span class="hint" id="fotoMsg"></span>
+      </div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:800;margin-bottom:14px"><input type="checkbox" name="ativo" ${c.ativo === false ? "" : "checked"} /> Visível no site</label>
       <button class="btn btn-sun" style="width:100%" type="submit">Salvar chalé</button>
     </form>`,
     true
   );
   const f = $("#chForm");
+  const original = [...(c.fotos || [])];
+  // cada item: { ref } (já salva) ou { data } (nova, ainda não enviada)
+  const fotos = original.map((ref) => ({ ref }));
+  const drawFotos = () => {
+    $("#fotosEd").innerHTML = fotos.length
+      ? fotos
+          .map(
+            (p, i) => `<div class="ft">
+        <img ${p.data ? `src="${p.data}"` : `data-foto="${esc(p.ref)}"`} alt="Foto ${i + 1}" />
+        ${i === 0 ? `<span class="cap">Capa</span>` : ""}
+        <div class="fb">
+          ${i > 0 ? `<button type="button" data-ft="cover" data-i="${i}" title="Usar como capa">${icon("star", 14)}</button><button type="button" data-ft="left" data-i="${i}" title="Mover para a esquerda">${icon("left", 14)}</button>` : ""}
+          <button type="button" data-ft="del" data-i="${i}" title="Remover foto">${icon("x", 14)}</button>
+        </div></div>`
+          )
+          .join("")
+      : `<p class="muted" style="font-size:.85rem">Nenhuma foto ainda.</p>`;
+    DB.hydrateFotos($("#fotosEd"));
+  };
+  drawFotos();
+  $("#fotosEd").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ft]");
+    if (!b) return;
+    const i = Number(b.dataset.i);
+    if (b.dataset.ft === "del") fotos.splice(i, 1);
+    if (b.dataset.ft === "left") [fotos[i - 1], fotos[i]] = [fotos[i], fotos[i - 1]];
+    if (b.dataset.ft === "cover") fotos.unshift(...fotos.splice(i, 1));
+    drawFotos();
+  });
+  $("#fotoFile").addEventListener("change", async (e) => {
+    const files = [...e.target.files];
+    e.target.value = "";
+    if (!files.length) return;
+    $("#fotoMsg").textContent = "Preparando fotos…";
+    for (const file of files) {
+      try {
+        fotos.push({ data: await compressImage(file) });
+        drawFotos();
+      } catch (ex) {
+        console.error(ex);
+        toast(`Não foi possível usar "${file.name}". Tente outra imagem (JPG ou PNG).`, "err");
+      }
+    }
+    $("#fotoMsg").textContent = "";
+  });
+  $("#fotoLinkBtn").addEventListener("click", () => {
+    const u = $("#fotoLink").value.trim();
+    if (!/^https:\/\//i.test(u)) return toast("O link precisa começar com https://", "err");
+    fotos.push({ ref: u });
+    $("#fotoLink").value = "";
+    drawFotos();
+  });
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const lines = (v) => v.split("\n").map((s) => s.trim()).filter(Boolean);
     if (f.nome.value.trim().length < 2) return ($("#chErr").innerHTML = `<div class="err">Informe o nome.</div>`);
-    const fotos = lines(f.fotos.value);
-    if (fotos.some((u) => !/^https?:\/\//i.test(u))) return ($("#chErr").innerHTML = `<div class="err">Os links das fotos precisam começar com https://</div>`);
+    const btn = f.querySelector('button[type="submit"]');
+    btn.disabled = true;
     try {
+      const novas = fotos.filter((p) => p.data).length;
+      let feitas = 0;
+      for (const p of fotos) {
+        if (!p.data) continue;
+        btn.textContent = `Enviando fotos… ${++feitas}/${novas}`;
+        p.ref = await DB.uploadFoto(p.data);
+        delete p.data;
+      }
+      btn.textContent = "Salvando…";
+      const refs = fotos.map((p) => p.ref);
       await DB.saveChale({
         id: c.id, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, quartos: f.quartos.value,
-        preco: f.preco.value, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos, ativo: f.ativo.checked,
+        preco: f.preco.value, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos: refs, ativo: f.ativo.checked,
       });
+      await DB.deleteFotos(original.filter((r) => !refs.includes(r)));
       S.chales = await DB.listChales();
       render();
       closeModal();
@@ -597,6 +671,41 @@ function openChaleForm(c = {}) {
     } catch (ex) {
       console.error(ex);
       $("#chErr").innerHTML = `<div class="err">Erro ao salvar: ${esc(ex.message)}</div>`;
+      $("#chErr").scrollIntoView({ block: "nearest" });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Salvar chalé";
     }
   });
+}
+
+/** Reduz a foto (máx. 1600px, JPEG) para caber no banco: cada foto fica com no máximo ~700 KB */
+async function compressImage(file, max = 1600, limit = 700000) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, fail) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => fail(new Error("imagem inválida"));
+      i.src = url;
+    });
+    let scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    let q = 0.82;
+    const cv = document.createElement("canvas");
+    for (let k = 0; k < 12; k++) {
+      cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      const out = cv.toDataURL("image/jpeg", q);
+      if (out.length <= limit) return out;
+      if (q > 0.6) q -= 0.1;
+      else scale *= 0.8;
+    }
+    throw new Error("imagem grande demais");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

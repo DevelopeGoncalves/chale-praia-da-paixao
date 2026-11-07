@@ -48,5 +48,5 @@ Netlify → **Add new site → Import from Git** → escolha o repositório. Bui
 
 ## Observações
 - Duas pessoas reservando o mesmo período no mesmo segundo: o site confere a disponibilidade antes de gravar, mas o Firestore não impede conflito simultâneo. Todas as reservas entram **pendentes** e você confirma — se houver duplicidade, cancele uma no painel.
-- Fotos: cole links `https://` das imagens na edição do chalé (ou hospede no Firebase Storage/Cloudinary).
+- Fotos: na edição do chalé, clique em **Escolher fotos** (do celular ou computador). Elas são reduzidas automaticamente e guardadas na coleção `fotos` do Firestore (não precisa do Firebase Storage). Links `https://` também funcionam.
 - O pagamento do sinal é combinado pelo WhatsApp (o % está em `SITE.sinalPercent`).
