@@ -10,7 +10,7 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
-    // Administrador = master OU usuário com documento ativo em /admins/{uid} (criado pelo master no painel)
+    // Administrador = master OU usuário com documento ativo em /admins/{uid} (criado na aba Usuários do painel)
     function isAdmin() {
       return isMaster() || (request.auth != null
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
