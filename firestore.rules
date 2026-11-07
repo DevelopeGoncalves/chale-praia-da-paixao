@@ -2,12 +2,11 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // MASTER = dono do sistema, reconhecido pelo e-mail CONFIRMADO (mesmo e-mail de MASTER_EMAIL em js/config.js).
+    // MASTER = dono do sistema, reconhecido pelo e-mail de login (mesmo e-mail de MASTER_EMAIL em js/config.js).
     // Ele não tem documento em /admins, então nenhum administrador consegue vê-lo nem apagá-lo.
     function isMaster() {
       return request.auth != null
-        && request.auth.token.email == 'alexgoncalves_21@hotmail.com'
-        && request.auth.token.email_verified == true;
+        && request.auth.token.email == 'alexgoncalves_21@hotmail.com';
     }
 
     // Administrador = master OU usuário com documento ativo em /admins/{uid} (criado na aba Usuários do painel)

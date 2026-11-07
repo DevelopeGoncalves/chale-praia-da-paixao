@@ -23,7 +23,7 @@ Painel: `/admin.html` — qualquer e-mail, senha `demo123`.
 ## Ligar o Firebase
 1. Console Firebase → crie o projeto → **Build → Firestore Database** (modo produção, região `southamerica-east1`).
 2. **Build → Authentication → Sign-in method** → ative **E-mail/senha**. Em *Users*, crie o seu usuário admin.
-3. O usuário **master** é o e-mail em `MASTER_EMAIL` (`js/config.js`) e em `firestore.rules`. Crie a conta dele em *Users* (**Add user**). No primeiro login o painel envia um link de confirmação para esse e-mail: clique no link e entre de novo.
+3. O usuário **master** é o e-mail em `MASTER_EMAIL` (`js/config.js`) e em `firestore.rules`. Crie a conta dele em *Users* (**Add user**).
    Os demais administradores são criados no painel, aba **Usuários** (o master ou qualquer admin pode criar; o master nunca aparece para os admins).
 4. **Firestore → Regras**: cole o conteúdo de `firestore.rules` e publique.
 5. **Configurações do projeto → Seus apps → Web (`</>`)**: copie o `firebaseConfig` para `js/config.js`.

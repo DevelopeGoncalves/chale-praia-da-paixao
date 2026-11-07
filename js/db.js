@@ -8,7 +8,7 @@
 //   admins/{uid}     -> administradores (criados na aba "Usuários" do painel)
 //                       { nome, email, ativo, criadoEm }
 //   O MASTER (MASTER_EMAIL em config.js) não fica nessa coleção: é reconhecido
-//   pelo e-mail verificado, então nenhum admin consegue vê-lo nem apagá-lo.
+//   pelo e-mail de login, então nenhum admin consegue vê-lo nem apagá-lo.
 
 import { MASTER_EMAIL, firebaseConfig } from "./config.js";
 import { addDays, eachNight, findConflict, iso, today } from "./utils.js";
@@ -239,19 +239,7 @@ export function onAuth(cb) {
   }
   au.onAuthStateChanged(auth, async (user) => {
     if (!user) return cb(null);
-    if (isMasterEmail(user.email)) {
-      if (user.emailVerified) return cb({ email: user.email, uid: user.uid, master: true });
-      // primeiro acesso do master: confirma que o e-mail é mesmo dele
-      let msg = `Enviamos um link de confirmação para ${user.email}. Abra o e-mail, clique no link e entre de novo. (Veja também a caixa de spam.)`;
-      try {
-        await au.sendEmailVerification(user);
-      } catch (e) {
-        console.warn(e);
-        if (e.code === "auth/too-many-requests") msg = `Confirme seu e-mail pelo link que já enviamos para ${user.email} e entre de novo.`;
-      }
-      await au.signOut(auth);
-      return cb(null, msg, "ok");
-    }
+    if (isMasterEmail(user.email)) return cb({ email: user.email, uid: user.uid, master: true });
     try {
       const snap = await fs.getDoc(fs.doc(db, "admins", user.uid));
       if (snap.exists() && snap.data().ativo !== false) return cb({ email: user.email, uid: user.uid, master: false });
