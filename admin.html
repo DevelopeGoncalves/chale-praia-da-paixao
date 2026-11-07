@@ -23,6 +23,7 @@
     <div class="field"><label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required /></div>
     <div class="field"><label for="lPass">Senha</label><input id="lPass" type="password" autocomplete="current-password" required /></div>
     <button class="btn btn-sun" style="width:100%" id="lBtn">Entrar</button>
+    <p style="margin-top:10px;text-align:center"><button type="button" class="linkbtn" id="forgotBtn">Esqueci minha senha</button></p>
     <p class="hint" id="demoHint" hidden style="margin-top:12px;text-align:center"><b>Modo demonstração:</b> use qualquer e-mail e a senha <code>demo123</code>.</p>
     <p style="margin-top:14px;text-align:center"><a href="index.html" class="hint">← Voltar ao site</a></p>
   </form>
@@ -38,6 +39,7 @@
         <button data-tab="reservas"></button>
         <button data-tab="calendario"></button>
         <button data-tab="chales"></button>
+        <button data-tab="usuarios" hidden></button>
       </nav>
       <div class="adm-user"><span id="userEmail"></span><button class="btn btn-ghost btn-sm" id="logoutBtn"></button></div>
     </div>
@@ -49,6 +51,7 @@
     <section id="tab-reservas" hidden></section>
     <section id="tab-calendario" hidden></section>
     <section id="tab-chales" hidden></section>
+    <section id="tab-usuarios" hidden></section>
   </main>
 </div>
 

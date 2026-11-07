@@ -2,15 +2,30 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Administrador = usuário cujo UID existe em /admins/{uid} (criado manualmente no console)
-    function isAdmin() {
+    // MASTER = dono do sistema, reconhecido pelo e-mail CONFIRMADO (mesmo e-mail de MASTER_EMAIL em js/config.js).
+    // Ele não tem documento em /admins, então nenhum administrador consegue vê-lo nem apagá-lo.
+    function isMaster() {
       return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        && request.auth.token.email == 'alexgoncalves_21@hotmail.com'
+        && request.auth.token.email_verified == true;
     }
 
+    // Administrador = master OU usuário com documento ativo em /admins/{uid} (criado pelo master no painel)
+    function isAdmin() {
+      return isMaster() || (request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('ativo', true) != false);
+    }
+
+    // Lista de administradores: só o master vê e altera. Cada admin só lê o próprio documento.
     match /admins/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
+      allow read: if isMaster() || (request.auth != null && request.auth.uid == uid);
+      allow create: if isMaster()
+        && request.resource.data.keys().hasOnly(['nome', 'email', 'ativo', 'criadoEm'])
+        && request.resource.data.email != 'alexgoncalves_21@hotmail.com';
+      allow update: if isMaster()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'ativo']);
+      allow delete: if isMaster();
     }
 
     // Chalés: qualquer pessoa vê, só o admin altera

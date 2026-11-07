@@ -23,7 +23,8 @@ Painel: `/admin.html` — qualquer e-mail, senha `demo123`.
 ## Ligar o Firebase
 1. Console Firebase → crie o projeto → **Build → Firestore Database** (modo produção, região `southamerica-east1`).
 2. **Build → Authentication → Sign-in method** → ative **E-mail/senha**. Em *Users*, crie o seu usuário admin.
-3. Copie o **UID** desse usuário. No Firestore crie a coleção `admins`, documento com ID = UID (pode ter qualquer campo, ex.: `ativo: true`).
+3. O usuário **master** é o e-mail em `MASTER_EMAIL` (`js/config.js`) e em `firestore.rules`. Crie a conta dele em *Users* (**Add user**). No primeiro login o painel envia um link de confirmação para esse e-mail: clique no link e entre de novo.
+   Os demais administradores são criados pelo master no painel, aba **Usuários** (não precisa mexer no console).
 4. **Firestore → Regras**: cole o conteúdo de `firestore.rules` e publique.
 5. **Configurações do projeto → Seus apps → Web (`</>`)**: copie o `firebaseConfig` para `js/config.js`.
 6. **Authentication → Settings → Authorized domains**: adicione o domínio do Netlify (`seusite.netlify.app`).
@@ -35,7 +36,7 @@ Painel: `/admin.html` — qualquer e-mail, senha `demo123`.
 | `chales` | nome, descrição, capacidade, quartos, preço, fotos, comodidades, ativo, ordem | leitura pública; escrita admin |
 | `reservas` | dados completos do hóspede | público só cria; admin lê/edita |
 | `ocupacao` | só chalé + datas + status (mesmo ID da reserva) | leitura pública (calendário) |
-| `admins` | UID de quem pode usar o painel | — |
+| `admins` | administradores criados pelo master (nome, e-mail, ativo). O master não fica aqui | só o master |
 
 ## Publicar (GitHub privado + Netlify)
 ```

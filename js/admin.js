@@ -3,6 +3,8 @@ import * as DB from "./db.js";
 import { $, $$, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, today, toast, waLink } from "./utils.js";
 
 const S = {
+  user: null,
+  usuarios: [],
   chales: [],
   reservas: [],
   tab: "painel",
@@ -23,15 +25,16 @@ $("#demoBar").hidden = !DB.isDemo;
 $("#resetDemo").onclick = () => confirm("Restaurar os dados de exemplo? Isso apaga o que você criou na demonstração.") && DB.resetDemo();
 $("#logoutBtn").innerHTML = `${icon("logout", 16)} Sair`;
 
-DB.onAuth((user, msg) => {
+DB.onAuth((user, msg, type = "err") => {
   if (!user) {
     S.unsub?.();
     S.unsub = null;
     $("#appView").hidden = true;
     $("#loginView").hidden = false;
-    if (msg) $("#loginMsg").innerHTML = `<div class="err">${esc(msg)}</div>`;
+    if (msg) $("#loginMsg").innerHTML = `<div class="${type === "ok" ? "okmsg" : "err"}">${esc(msg)}</div>`;
     return;
   }
+  S.user = user;
   $("#loginView").hidden = true;
   $("#appView").hidden = false;
   $("#userEmail").textContent = user.email;
@@ -54,12 +57,26 @@ $("#loginForm").addEventListener("submit", async (e) => {
   }
 });
 $("#logoutBtn").onclick = () => DB.logout();
+$("#forgotBtn").onclick = async () => {
+  const email = $("#lEmail").value.trim();
+  if (!email) return ($("#loginMsg").innerHTML = `<div class="err">Digite seu e-mail no campo acima e clique de novo em "Esqueci minha senha".</div>`);
+  try {
+    await DB.resetPassword(email);
+    $("#loginMsg").innerHTML = `<div class="okmsg">Se esse e-mail tiver acesso, enviamos um link para criar uma nova senha. Veja também a caixa de spam.</div>`;
+  } catch (ex) {
+    $("#loginMsg").innerHTML = `<div class="err">${esc(/invalid-email/.test(ex.code) ? "E-mail inválido." : "Não foi possível enviar agora. Tente de novo em instantes.")}</div>`;
+  }
+};
 
 // ======================================================= START
 async function start() {
   if (S.started) return;
   S.started = true;
   buildShell();
+  if (S.user?.master) {
+    $('[data-tab="usuarios"]').hidden = false;
+    loadUsuarios();
+  }
   try {
     S.chales = await DB.listChales();
   } catch (e) {
@@ -88,7 +105,7 @@ async function start() {
 }
 
 function buildShell() {
-  const labels = { painel: ["grid", "Painel"], reservas: ["list", "Reservas"], calendario: ["calendar", "Calendário"], chales: ["home", "Chalés"] };
+  const labels = { painel: ["grid", "Painel"], reservas: ["list", "Reservas"], calendario: ["calendar", "Calendário"], chales: ["home", "Chalés"], usuarios: ["lock", "Usuários"] };
   $$("#tabs button").forEach((b) => (b.innerHTML = `${icon(labels[b.dataset.tab][0], 18)} ${labels[b.dataset.tab][1]} <span class="cnt" data-cnt="${b.dataset.tab}" hidden></span>`));
   $("#tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
@@ -118,9 +135,10 @@ function buildShell() {
 }
 
 function setTab(t) {
+  if (t === "usuarios" && !S.user?.master) return;
   S.tab = t;
   $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-  ["painel", "reservas", "calendario", "chales"].forEach((x) => ($(`#tab-${x}`).hidden = x !== t));
+  ["painel", "reservas", "calendario", "chales", "usuarios"].forEach((x) => ($(`#tab-${x}`).hidden = x !== t));
   render();
 }
 
@@ -131,7 +149,7 @@ function render() {
   c.textContent = pend;
   document.title = (pend ? `(${pend}) ` : "") + "Painel · Pousada Encanto do Sol";
   $("#fChale").innerHTML = `<option value="">Todos os chalés</option>` + S.chales.map((c) => `<option value="${esc(c.id)}" ${S.filtro.chale === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
-  ({ painel: renderPainel, reservas: renderReservas, calendario: renderCal, chales: renderChales })[S.tab]();
+  ({ painel: renderPainel, reservas: renderReservas, calendario: renderCal, chales: renderChales, usuarios: renderUsuarios })[S.tab]();
 }
 
 // ======================================================= PAINEL
@@ -282,6 +300,110 @@ function renderChales() {
     }</div>`;
 }
 
+// ======================================================= USUÁRIOS (só o master)
+async function loadUsuarios() {
+  try {
+    S.usuarios = await DB.listUsuarios();
+  } catch (e) {
+    console.error(e);
+    toast("Erro ao carregar usuários. Publique as novas regras do Firestore (firestore.rules).", "err");
+  }
+  if (S.tab === "usuarios") renderUsuarios();
+}
+
+function renderUsuarios() {
+  if (!S.user?.master) return;
+  const box = $("#tab-usuarios");
+  if (!$("#uForm")) {
+    box.innerHTML = `
+      <div class="pg-head"><h2>Usuários</h2></div>
+      <div class="users-grid">
+        <div class="box">
+          <h3>Novo administrador</h3>
+          <form id="uForm" novalidate>
+            <div id="uErr"></div>
+            <div class="field"><label for="uNome">Nome</label><input id="uNome" maxlength="80" autocomplete="off" /></div>
+            <div class="field"><label for="uEmail">E-mail (login)</label><input id="uEmail" type="email" maxlength="120" autocomplete="off" /></div>
+            <div class="field"><label for="uSenha">Senha inicial</label><input id="uSenha" type="text" minlength="6" maxlength="60" autocomplete="new-password" /><span class="hint">Mínimo 6 caracteres. Passe a senha para a pessoa; ela pode trocar depois em "Esqueci minha senha".</span></div>
+            <button class="btn btn-sun" style="width:100%" id="uBtn" type="submit">${icon("plus", 16)} Criar administrador</button>
+          </form>
+        </div>
+        <div class="box">
+          <h3>Administradores</h3>
+          <p class="muted" style="margin-bottom:8px">Administradores gerenciam reservas, calendário e chalés. Só você (master) vê esta aba, e o seu usuário não aparece para eles.</p>
+          <div id="uList"></div>
+        </div>
+      </div>`;
+    $("#uForm").addEventListener("submit", onCreateUsuario);
+  }
+  $("#uList").innerHTML = S.usuarios.length
+    ? S.usuarios
+        .map((u) => {
+          const id = esc(u.id);
+          const off = u.ativo === false;
+          return `<div class="mini user-row ${off ? "off" : ""}">
+        <div><b>${esc(u.nome || "(sem nome)")}</b><small>${esc(u.email || "e-mail não informado · " + u.id)}</small>
+          <span class="st ${off ? "st-cancelada" : "st-confirmada"}" style="margin-top:4px">${off ? "Bloqueado" : "Ativo"}</span></div>
+        <div style="display:flex;gap:6px">
+          ${u.email ? `<button class="ib" title="Enviar link para nova senha" data-act="u-reset" data-id="${id}">${icon("mail", 17)}</button>` : ""}
+          ${off ? `<button class="ib ok" title="Reativar acesso" data-act="u-on" data-id="${id}">${icon("check", 17)}</button>` : `<button class="ib" title="Bloquear acesso" data-act="u-off" data-id="${id}">${icon("lock", 17)}</button>`}
+          <button class="ib no" title="Remover acesso" data-act="u-del" data-id="${id}">${icon("trash", 17)}</button>
+        </div></div>`;
+        })
+        .join("")
+    : `<p class="muted">Nenhum administrador ainda. Crie o primeiro ao lado.</p>`;
+}
+
+async function onCreateUsuario(e) {
+  e.preventDefault();
+  const err = (m) => ($("#uErr").innerHTML = m ? `<div class="err">${esc(m)}</div>` : "");
+  err("");
+  const nome = $("#uNome").value.trim();
+  const email = $("#uEmail").value.trim();
+  const senha = $("#uSenha").value;
+  if (nome.length < 2) return err("Informe o nome.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return err("Informe um e-mail válido.");
+  if (senha.length < 6) return err("A senha precisa ter pelo menos 6 caracteres.");
+  const btn = $("#uBtn");
+  btn.disabled = true;
+  try {
+    await DB.createUsuario({ nome, email, senha });
+    $("#uForm").reset();
+    toast(`Administrador ${nome} criado!`);
+    await loadUsuarios();
+  } catch (ex) {
+    console.error(ex);
+    err(ex.message || "Não foi possível criar o usuário.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function usuarioAction(act, id) {
+  const u = S.usuarios.find((x) => x.id === id);
+  if (!u || !S.user?.master) return;
+  const quem = u.nome || u.email;
+  if (act === "u-reset") {
+    await DB.resetPassword(u.email);
+    return toast(`Link para nova senha enviado para ${u.email}.`);
+  }
+  if (act === "u-off") {
+    if (!confirm(`Bloquear o acesso de ${quem} ao painel?`)) return;
+    await DB.setUsuarioAtivo(u, false);
+    toast("Acesso bloqueado.");
+  }
+  if (act === "u-on") {
+    await DB.setUsuarioAtivo(u, true);
+    toast("Acesso reativado.");
+  }
+  if (act === "u-del") {
+    if (!confirm(`Remover ${quem} dos administradores? A pessoa perde o acesso ao painel.`)) return;
+    await DB.deleteUsuario(u);
+    toast("Usuário removido.");
+  }
+  await loadUsuarios();
+}
+
 // ======================================================= AÇÕES
 async function onAction(e) {
   const el = e.target.closest("[data-act]");
@@ -289,6 +411,7 @@ async function onAction(e) {
   const { act, id } = el.dataset;
   const r = id ? byId(id) : null;
   try {
+    if (act.startsWith("u-")) return await usuarioAction(act, id);
     switch (act) {
       case "goto-pend": S.filtro.status = "pendente"; $("#fStatus").value = "pendente"; setTab("reservas"); break;
       case "detail": r && openDetail(r); break;

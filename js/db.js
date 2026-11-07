@@ -5,14 +5,17 @@
 //   reservas/{id}    -> dados completos do hóspede (SÓ o admin lê)
 //   ocupacao/{id}    -> só datas + status (leitura pública, usada no calendário do site)
 //                       (mesmo id da reserva)
-//   admins/{uid}     -> quem pode acessar o painel (criado manualmente no console)
+//   admins/{uid}     -> administradores (criados pelo MASTER na aba "Usuários")
+//                       { nome, email, ativo, criadoEm }
+//   O MASTER (MASTER_EMAIL em config.js) não fica nessa coleção: é reconhecido
+//   pelo e-mail verificado, então nenhum admin consegue vê-lo nem apagá-lo.
 
-import { firebaseConfig } from "./config.js";
+import { MASTER_EMAIL, firebaseConfig } from "./config.js";
 import { addDays, eachNight, findConflict, iso, today } from "./utils.js";
 
 export const isDemo = !firebaseConfig.apiKey;
 
-let fs, au, db, auth;
+let fs, au, db, auth, appModRef;
 if (!isDemo) {
   const V = "10.14.1";
   const base = `https://www.gstatic.com/firebasejs/${V}`;
@@ -21,6 +24,7 @@ if (!isDemo) {
     import(`${base}/firebase-firestore.js`),
     import(`${base}/firebase-auth.js`),
   ]);
+  appModRef = appMod;
   const app = appMod.initializeApp(firebaseConfig);
   fs = fsMod;
   au = auMod;
@@ -218,16 +222,39 @@ export async function deleteReserva(r) {
 }
 
 // ------------------------------------------------ AUTH
+export const isMasterEmail = (email) => String(email || "").trim().toLowerCase() === MASTER_EMAIL.toLowerCase();
+
 export function onAuth(cb) {
   if (isDemo) {
-    cb(LS.get("auth", null));
+    const a = LS.get("auth", null);
+    if (a && !isMasterEmail(a.email)) {
+      const u = LS.get("usuarios", []).find((x) => x.email === a.email.toLowerCase());
+      if (u && u.ativo === false) {
+        localStorage.removeItem("cpp_auth");
+        return cb(null, "Seu acesso ao painel foi bloqueado.");
+      }
+    }
+    cb(a ? { ...a, master: isMasterEmail(a.email) } : null);
     return;
   }
   au.onAuthStateChanged(auth, async (user) => {
     if (!user) return cb(null);
+    if (isMasterEmail(user.email)) {
+      if (user.emailVerified) return cb({ email: user.email, uid: user.uid, master: true });
+      // primeiro acesso do master: confirma que o e-mail é mesmo dele
+      let msg = `Enviamos um link de confirmação para ${user.email}. Abra o e-mail, clique no link e entre de novo. (Veja também a caixa de spam.)`;
+      try {
+        await au.sendEmailVerification(user);
+      } catch (e) {
+        console.warn(e);
+        if (e.code === "auth/too-many-requests") msg = `Confirme seu e-mail pelo link que já enviamos para ${user.email} e entre de novo.`;
+      }
+      await au.signOut(auth);
+      return cb(null, msg, "ok");
+    }
     try {
       const snap = await fs.getDoc(fs.doc(db, "admins", user.uid));
-      if (snap.exists()) return cb({ email: user.email, uid: user.uid });
+      if (snap.exists() && snap.data().ativo !== false) return cb({ email: user.email, uid: user.uid, master: false });
     } catch (e) {
       console.warn(e);
     }
@@ -236,10 +263,79 @@ export function onAuth(cb) {
   });
 }
 
+export async function resetPassword(email) {
+  if (isDemo) return;
+  await au.sendPasswordResetEmail(auth, email);
+}
+
+// ------------------------------------------------ USUÁRIOS (só o MASTER)
+export async function listUsuarios() {
+  let list;
+  if (isDemo) list = LS.get("usuarios", []);
+  else {
+    const snap = await fs.getDocs(fs.collection(db, "admins"));
+    list = snap.docs.map((d) => {
+      const x = d.data();
+      return { id: d.id, ...x, criadoEm: x.criadoEm?.toDate ? x.criadoEm.toDate().toISOString() : x.criadoEm || "" };
+    });
+  }
+  // o master nunca aparece na lista
+  return list.filter((u) => !isMasterEmail(u.email)).sort((a, b) => (a.nome || a.email || "").localeCompare(b.nome || b.email || ""));
+}
+
+let creatorAuth;
+/** Cria a conta (e-mail/senha) e dá acesso ao painel, sem deslogar o master */
+export async function createUsuario({ nome, email, senha }) {
+  email = email.trim().toLowerCase();
+  if (isMasterEmail(email)) throw new Error("Esse e-mail é o do usuário master.");
+  if (isDemo) {
+    const list = LS.get("usuarios", []);
+    if (list.some((u) => u.email === email)) throw new Error("Já existe um usuário com esse e-mail.");
+    list.push({ id: uid(), nome, email, ativo: true, criadoEm: new Date().toISOString() });
+    return LS.set("usuarios", list);
+  }
+  if (!creatorAuth) {
+    // segunda instância do Firebase só para criar contas (a sessão do master continua)
+    const app2 = appModRef.initializeApp(firebaseConfig, "criador-usuarios");
+    creatorAuth = au.initializeAuth(app2, { persistence: au.inMemoryPersistence });
+  }
+  let cred;
+  try {
+    cred = await au.createUserWithEmailAndPassword(creatorAuth, email, senha);
+  } catch (e) {
+    const msgs = {
+      "auth/email-already-in-use": "Esse e-mail já tem conta. Se for um usuário removido, crie com outro e-mail ou apague a conta antiga no Firebase (Authentication → Users).",
+      "auth/invalid-email": "E-mail inválido.",
+      "auth/weak-password": "Senha fraca: use pelo menos 6 caracteres.",
+      "auth/operation-not-allowed": "Criação de contas desativada no Firebase (Authentication → Settings → User actions).",
+    };
+    throw new Error(msgs[e.code] || e.message);
+  } finally {
+    au.signOut(creatorAuth).catch(() => {});
+  }
+  await fs.setDoc(fs.doc(db, "admins", cred.user.uid), { nome, email, ativo: true, criadoEm: fs.serverTimestamp() });
+}
+
+export async function setUsuarioAtivo(u, ativo) {
+  if (isDemo) {
+    const list = LS.get("usuarios", []);
+    const x = list.find((i) => i.id === u.id);
+    if (x) x.ativo = ativo;
+    return LS.set("usuarios", list);
+  }
+  await fs.updateDoc(fs.doc(db, "admins", u.id), { ativo });
+}
+
+/** Tira o acesso ao painel. A conta de login continua existindo no Firebase Authentication. */
+export async function deleteUsuario(u) {
+  if (isDemo) return LS.set("usuarios", LS.get("usuarios", []).filter((i) => i.id !== u.id));
+  await fs.deleteDoc(fs.doc(db, "admins", u.id));
+}
+
 export async function login(email, pass) {
   if (isDemo) {
     if (pass !== "demo123") throw new Error("Modo demonstração: use a senha demo123");
-    LS.set("auth", { email });
+    LS.set("auth", { email: email.toLowerCase() });
     return;
   }
   await au.signInWithEmailAndPassword(auth, email, pass);
