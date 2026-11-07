@@ -117,13 +117,12 @@ section { padding: 84px 0; }
 .sec-head.center .eyebrow { justify-content: center; }
 
 .destaques { background: var(--papel); padding: 56px 0; }
-.dest-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.dest-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .dest { text-align: center; padding: 18px 12px; }
 .dest .bubble { width: 62px; height: 62px; margin: 0 auto 12px; border-radius: 50% 50% 50% 14px; display: grid; place-items: center; color: #fff; box-shadow: var(--shadow); }
 .dest:nth-child(1) .bubble { background: var(--mar); }
-.dest:nth-child(2) .bubble { background: var(--coco); }
-.dest:nth-child(3) .bubble { background: var(--palmeira); }
-.dest:nth-child(4) .bubble { background: var(--hibisco); }
+.dest:nth-child(2) .bubble { background: var(--palmeira); }
+.dest:nth-child(3) .bubble { background: var(--hibisco); }
 .dest h3 { font-size: 1.4rem; margin-bottom: 4px; }
 .dest p { color: var(--muted); font-size: 0.95rem; }
 
@@ -277,7 +276,7 @@ footer a { color: var(--sol-claro); }
   .hero-cta, .hero-badges { justify-content: center; }
   .hero-logo { order: -1; width: min(300px, 80%); }
   .eyebrow { justify-content: center; }
-  .dest-grid { grid-template-columns: repeat(2, 1fr); }
+  .dest-grid { grid-template-columns: 1fr; gap: 0; }
   .steps { grid-template-columns: 1fr; gap: 36px; }
   .book, .contato-grid { grid-template-columns: 1fr; }
   section { padding: 60px 0; }
