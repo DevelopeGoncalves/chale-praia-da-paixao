@@ -68,6 +68,27 @@ if (isDemo) {
     if (k >= 0) { go(k); play(); }
   });
   play();
+
+  // arrastar para o lado (dedo ou mouse) troca a foto; o passar sozinho continua
+  let x0 = null;
+  let y0 = 0;
+  box.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    x0 = e.clientX;
+    y0 = e.clientY;
+  });
+  const end = (e) => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0;
+    const dy = e.clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+      go(cur + (dx < 0 ? 1 : -1));
+      play(); // reinicia a contagem para não trocar logo em seguida
+    }
+  };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", () => (x0 = null));
 })();
 
 // ---------- chalés ----------
