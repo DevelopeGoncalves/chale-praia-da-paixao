@@ -96,6 +96,12 @@ h3 { font-size: 1.7rem; }
 .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .hero-badges { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; background: rgba(255, 250, 240, 0.7); font-weight: 700; font-size: 0.86rem; backdrop-filter: blur(4px); }
+.hero-slides { position: relative; justify-self: center; width: 100%; aspect-ratio: 16 / 10; border-radius: 28px; overflow: hidden; background: var(--areia-2); box-shadow: var(--shadow-lg), 0 0 0 6px rgba(255, 250, 240, 0.85); }
+.hero-slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1s ease; }
+.hero-slides img.on { opacity: 1; }
+.hero-slides .dots { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 8px; }
+.hero-slides .dots button { width: 11px; height: 11px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: rgba(255, 255, 255, 0.55); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+.hero-slides .dots button.on { background: var(--manga); transform: scale(1.25); }
 .hero-logo { position: relative; justify-self: center; width: min(460px, 100%); }
 .hero-logo::before { content: ""; position: absolute; inset: 6% 4%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 250, 240, 0.85), rgba(255, 250, 240, 0) 70%); z-index: -1; }
 .hero-logo img { width: 100%; filter: drop-shadow(0 18px 20px rgba(60, 15, 3, 0.3)); animation: balanca 7s ease-in-out infinite; transform-origin: 50% 90%; }
@@ -260,6 +266,9 @@ footer a { color: var(--sol-claro); }
 .modal-bg.open { display: flex; }
 .modal { background: var(--papel); border-radius: var(--r); width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 26px; box-shadow: var(--shadow-lg); animation: subir 0.25s ease; }
 @keyframes subir { from { transform: translateY(18px); opacity: 0; } }
+.tour { margin: 4px 0 18px; text-align: center; }
+.tour h4 { font-family: var(--font-display); font-size: 1.35rem; margin-bottom: 8px; text-align: left; }
+.tour video { width: auto; max-width: 100%; max-height: 62dvh; border-radius: 16px; background: #000; display: block; margin: 0 auto; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
 .modal-head h3 { font-size: 1.8rem; }
 .x { background: var(--areia-2); border: 0; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; flex: none; }
@@ -275,6 +284,7 @@ footer a { color: var(--sol-claro); }
   .hero .lead { margin-inline: auto; }
   .hero-cta, .hero-badges { justify-content: center; }
   .hero-logo { order: -1; width: min(300px, 80%); }
+  .hero-slides { order: -1; }
   .eyebrow { justify-content: center; }
   .dest-grid { grid-template-columns: 1fr; gap: 0; }
   .steps { grid-template-columns: 1fr; gap: 36px; }

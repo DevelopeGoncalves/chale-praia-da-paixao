@@ -36,6 +36,9 @@ export const SITE = {
   checkOutHora: "12:00",
   minNoites: 1,
   sinalPercent: 30, // % de sinal solicitado para confirmar a reserva (apenas texto informativo)
+  // Vídeo padrão dos chalés (aparece nos detalhes de todos eles). Deixe vazio para ocultar.
+  videoChales: "assets/chales.mp4?v=1",
+  videoPoster: "assets/chales-poster.jpg?v=1",
   maxNoites: 30, // máximo de noites numa pré-reserva pelo site (as regras do Firestore também limitam a 30)
 
   // Proteção contra robôs (Firebase App Check + reCAPTCHA v3). Opcional, mas recomendado com tráfego pago.

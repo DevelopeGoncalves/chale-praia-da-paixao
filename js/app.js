@@ -46,6 +46,30 @@ if (isDemo) {
   document.body.appendChild(b);
 }
 
+// ---------- capa: fotos em rodízio ----------
+(() => {
+  const box = $("#heroSlides");
+  const imgs = $$("img", box);
+  const dots = $("#heroDots");
+  let cur = 0;
+  let timer;
+  const go = (i) => {
+    cur = (i + imgs.length) % imgs.length;
+    imgs.forEach((im, k) => im.classList.toggle("on", k === cur));
+    $$("button", dots).forEach((b, k) => b.classList.toggle("on", k === cur));
+  };
+  const play = () => {
+    clearInterval(timer);
+    timer = setInterval(() => !document.hidden && go(cur + 1), 5500);
+  };
+  dots.innerHTML = imgs.map((_, k) => `<button type="button" aria-label="Ver foto ${k + 1}" class="${k ? "" : "on"}"></button>`).join("");
+  dots.addEventListener("click", (e) => {
+    const k = $$("button", dots).indexOf(e.target.closest("button"));
+    if (k >= 0) { go(k); play(); }
+  });
+  play();
+})();
+
 // ---------- chalés ----------
 const phImg = (c) => `<div class="ph">${icon("home", 44)}${esc(c.nome)}</div>`;
 
@@ -95,6 +119,7 @@ function openDetails(id) {
   $("#modal").innerHTML = `
     <div class="modal-head"><h3 id="mTitle">${esc(c.nome)}</h3><button class="x" data-close aria-label="Fechar">${icon("x")}</button></div>
     ${c.fotos?.length ? `<div style="display:grid;gap:8px;margin-bottom:14px">${c.fotos.map((f) => `<img data-foto="${esc(f)}" alt="${esc(c.nome)}" style="border-radius:14px;width:100%;min-height:120px;background:var(--areia-2)" />`).join("")}</div>` : ""}
+    ${SITE.videoChales ? `<div class="tour"><h4>Conheça por dentro</h4><video src="${esc(SITE.videoChales)}" ${SITE.videoPoster ? `poster="${esc(SITE.videoPoster)}"` : ""} controls playsinline preload="none"></video></div>` : ""}
     <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
     <p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>
     <div class="amen" style="margin-bottom:18px">${(c.comodidades || []).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
@@ -103,7 +128,10 @@ function openDetails(id) {
   openModal();
 }
 function openModal() { $("#modalBg").classList.add("open"); }
-function closeModal() { $("#modalBg").classList.remove("open"); }
+function closeModal() {
+  $("#modalBg").classList.remove("open");
+  $$("#modal video").forEach((v) => v.pause()); // para o vídeo ao fechar
+}
 $("#modalBg").addEventListener("click", (e) => {
   if (e.target.id === "modalBg" || e.target.closest("[data-close]")) closeModal();
   const book = e.target.closest("[data-book]");
