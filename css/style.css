@@ -267,7 +267,12 @@ footer a { color: var(--sol-claro); }
 .modal-bg.open { display: flex; }
 .modal { background: var(--papel); border-radius: var(--r); width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 26px; box-shadow: var(--shadow-lg); animation: subir 0.25s ease; }
 @keyframes subir { from { transform: translateY(18px); opacity: 0; } }
-.tour { margin: 4px 0 18px; text-align: center; }
+.gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -4px 6px; padding: 0 4px 4px; scrollbar-width: thin; }
+.gallery img { flex: 0 0 88%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; scroll-snap-align: center; background: var(--areia-2); }
+.gallery:has(img:only-child) img { flex-basis: 100%; }
+.gal-hint { margin: 0 0 12px; text-align: center; }
+.mh { font-family: var(--font-display); font-size: 1.25rem; margin: 4px 0 8px; }
+.tour { margin: 20px 0 4px; padding-top: 16px; border-top: 1px dashed var(--line); text-align: center; }
 .tour h4 { font-family: var(--font-display); font-size: 1.35rem; margin-bottom: 8px; text-align: left; }
 .tour video { width: auto; max-width: 100%; max-height: 62dvh; border-radius: 16px; background: #000; display: block; margin: 0 auto; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }

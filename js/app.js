@@ -112,7 +112,7 @@ function renderChales() {
         <h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${icon("users", 17)} ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
         <p>${esc(c.descricao)}</p>
-        <div class="amen">${(c.comodidades || []).slice(0, 4).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
+        <div class="amen">${(c.comodidades || []).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
         <div class="card-foot">
           <div class="price"><small>a partir de</small><b>${brl(c.preco)} <span>/ noite</span></b></div>
           <div style="display:flex;gap:8px">
@@ -137,15 +137,22 @@ $("#chalesGrid").addEventListener("click", (e) => {
 function openDetails(id) {
   const c = state.chales.find((x) => x.id === id);
   if (!c) return;
+  const fotos = (c.fotos || [])
+    .map((f) => `<img data-foto="${esc(f)}" alt="${esc(c.nome)}" />`)
+    .join("");
+  const video = SITE.videoChales
+    ? `<div class="tour"><h4>Conheça por dentro</h4><video src="${esc(SITE.videoChales)}" ${SITE.videoPoster ? `poster="${esc(SITE.videoPoster)}"` : ""} controls playsinline preload="none"></video></div>`
+    : "";
   $("#modal").innerHTML = `
     <div class="modal-head"><h3 id="mTitle">${esc(c.nome)}</h3><button class="x" data-close aria-label="Fechar">${icon("x")}</button></div>
-    ${c.fotos?.length ? `<div style="display:grid;gap:8px;margin-bottom:14px">${c.fotos.map((f) => `<img data-foto="${esc(f)}" alt="${esc(c.nome)}" style="border-radius:14px;width:100%;min-height:120px;background:var(--areia-2)" />`).join("")}</div>` : ""}
-    ${SITE.videoChales ? `<div class="tour"><h4>Conheça por dentro</h4><video src="${esc(SITE.videoChales)}" ${SITE.videoPoster ? `poster="${esc(SITE.videoPoster)}"` : ""} controls playsinline preload="none"></video></div>` : ""}
+    ${fotos ? `<div class="gallery" aria-label="Fotos do ${esc(c.nome)}">${fotos}</div>${c.fotos.length > 1 ? `<p class="hint gal-hint">Arraste para o lado para ver todas as fotos →</p>` : ""}` : ""}
     <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
-    <p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>
-    <div class="amen" style="margin-bottom:18px">${(c.comodidades || []).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
-    <div class="card-foot"><div class="price"><small>diária</small><b>${brl(c.preco)}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>`;
+    ${c.descricao ? `<p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>` : ""}
+    ${(c.comodidades || []).length ? `<h4 class="mh">O que tem no chalé</h4><div class="amen" style="margin-bottom:18px">${c.comodidades.map((a) => `<span>${esc(a)}</span>`).join("")}</div>` : ""}
+    <div class="card-foot"><div class="price"><small>diária</small><b>${brl(c.preco)}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>
+    ${video}`;
   hydrateFotos($("#modal"));
+  $("#modal").scrollTop = 0;
   openModal();
 }
 function openModal() { $("#modalBg").classList.add("open"); }
