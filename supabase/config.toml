@@ -1,0 +1,9 @@
+# Configuração mínima para o Supabase CLI (deploy das funções)
+project_id = "tceewbmvuguklvrofnjb"
+
+# As duas funções conferem o acesso por conta própria (senha do gatilho ou login do usuário)
+[functions.notificar-reserva]
+verify_jwt = false
+
+[functions.admin-usuarios]
+verify_jwt = false

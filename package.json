@@ -1,0 +1,23 @@
+{
+  "name": "pousada-encanto-do-sol",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "migrar": "node scripts/migrar-firebase.mjs",
+    "test": "node --test tests/supabase.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "firebase-admin": "^12.7.0",
+    "vite": "^7.0.0"
+  }
+}

@@ -1,29 +1,23 @@
 // =====================================================================
 //  CONFIGURAÇÃO DO SITE
-//  1) Cole abaixo os dados do seu projeto Firebase
-//     (Console Firebase > Configurações do projeto > Seus apps > Web)
-//  2) Ajuste os dados de contato em SITE
-//
-//  Enquanto o apiKey estiver vazio, o site roda em MODO DEMONSTRAÇÃO
-//  (dados salvos só no seu navegador) para você testar tudo.
+//  - SUPABASE: endereço e chave PÚBLICA do projeto (podem ficar no código;
+//    quem protege os dados são as regras do banco). A chave secreta fica só no .env.
+//  - SITE: dados de contato e regras de reserva.
 // =====================================================================
 
-export const firebaseConfig = {
-  apiKey: "AIzaSyBPjzA1v2tPjVGAbEkDRN32Up93n6RfZNc",
-  authDomain: "chale-praia-da-paixao.firebaseapp.com",
-  projectId: "chale-praia-da-paixao",
-  storageBucket: "chale-praia-da-paixao.firebasestorage.app",
-  messagingSenderId: "1035041517139",
-  appId: "1:1035041517139:web:34efbf14e57898754c60a6",
-};
+export const SUPABASE_URL = "https://tceewbmvuguklvrofnjb.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_xjmy95G4b2YHUtd8p5sJ7Q_gjLthrUv";
+
+// Chave pública das notificações push (a privada está no .env e nos segredos do Supabase)
+export const VAPID_PUBLIC_KEY = "BCZtuxNQhPrcscBUuZ_LvGH_hb5MO0Ngciw3V1x1DEfTC6i2OEWcJSZcWnVu9j-v56JcFCsSKl4aGUS49B_Q7tU";
 
 // Usuário MASTER: dono do sistema.
-// Ele não aparece para os outros administradores e não pode ser apagado pelo painel.
-// (o mesmo e-mail está em firestore.rules — se trocar aqui, troque lá também)
+// Ele não aparece para os outros administradores e não pode ser bloqueado nem apagado pelo painel.
+// (o mesmo e-mail está no banco — supabase/migrations — e nas funções do servidor)
 export const MASTER_EMAIL = "alexgoncalves_21@hotmail.com";
 
 // Lista padrão de destaques (com ícone) dos chalés. Aparece pré-preenchida ao criar um chalé novo e no botão
-// "Carregar lista padrão" do painel (Chalés → Editar). Os ícones são os ids de CHALE_ICONS em js/utils.js.
+// "Carregar lista padrão" do painel (Chalés → Editar). Os ícones são os ids de CHALE_ICONS em src/lib/utils.js.
 export const DESTAQUES_PADRAO = [
   { icone: "geladeira", texto: "1 Frigobar" },
   { icone: "ar", texto: "1 Ar-condicionado" },
@@ -52,13 +46,9 @@ export const SITE = {
   minNoites: 1,
   sinalPercent: 50, // % de sinal solicitado para confirmar a reserva (apenas texto informativo)
   // Vídeo padrão dos chalés (aparece nos detalhes de todos eles). Deixe vazio para ocultar.
-  videoChales: "assets/chales.mp4?v=1",
-  videoPoster: "assets/chales-poster.jpg?v=1",
+  videoChales: "/assets/chales.mp4?v=1",
+  videoPoster: "/assets/chales-poster.jpg?v=1",
   idadeCriancaPadrao: 13, // criança = de 0 até esta idade; a partir da idade seguinte conta como adulto (cada chalé pode mudar no painel)
   aceitaPets: true, // mostra a opção "Viajando com pets?" na reserva (false = oculta)
-  maxNoites: 30, // máximo de noites numa pré-reserva pelo site (as regras do Firestore também limitam a 30)
-
-  // Proteção contra robôs (Firebase App Check + reCAPTCHA v3). Opcional, mas recomendado com tráfego pago.
-  // Cole aqui a "chave do site" do reCAPTCHA v3 (passo a passo no README). Vazio = desligado.
-  appCheckSiteKey: "",
+  maxNoites: 30, // máximo de noites numa pré-reserva pelo site (o banco também limita a 30)
 };

@@ -6,176 +6,19 @@
   <title>Pousada Encanto do Sol — Seu refúgio de tranquilidade</title>
   <meta name="description" content="Pousada Encanto do Sol: chalés aconchegantes pertinho do mar na Praia da Paixão. Veja os chalés, confira a disponibilidade e faça sua reserva online." />
   <meta name="theme-color" content="#fcae06" />
-  <link rel="icon" type="image/png" href="assets/favicon.png?v=2" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png?v=2" />
   <meta property="og:title" content="Pousada Encanto do Sol" />
   <meta property="og:description" content="Seu refúgio de tranquilidade. Reserve online." />
   <meta property="og:image" content="https://pousadaencantodosol.com.br/assets/capa-frente.jpg" />
   <meta property="og:url" content="https://pousadaencantodosol.com.br/" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://tceewbmvuguklvrofnjb.supabase.co" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Lobster+Two:ital,wght@0,700;1,700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-
-<header class="top">
-  <div class="wrap">
-    <a href="#inicio" class="brand"><img src="assets/logo-small.png?v=2" alt="" /><span>Encanto do Sol</span></a>
-    <nav class="nav" id="nav">
-      <a href="#chales">Chalés</a>
-      <a href="#como">Como reservar</a>
-      <a href="#reservar">Disponibilidade</a>
-      <a href="#contato">Contato</a>
-      <a href="#reservar" class="btn btn-sun btn-sm">Reservar agora</a>
-    </nav>
-    <button class="menu-btn" id="menuBtn" aria-label="Abrir menu" aria-expanded="false">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-    </button>
-  </div>
-</header>
-
-<main id="inicio">
-  <!-- HERO -->
-  <section class="hero" style="padding:0">
-    <div class="wrap">
-      <div>
-        <span class="eyebrow">Pé na areia · Praia da Paixão</span>
-        <h1>Seu refúgio<em>de tranquilidade</em></h1>
-        <p class="lead">Desconecte-se da rotina e aproveite dias de tranquilidade, conforto e momentos especiais. Um espaço pensado para você relaxar, aproveitar a companhia de quem ama e criar boas lembranças. Escolha seu chalé, confira as datas disponíveis e faça sua reserva!</p>
-        <div class="hero-cta">
-          <a href="#reservar" class="btn btn-sun">Ver disponibilidade</a>
-          <a href="#chales" class="btn btn-ghost">Conhecer os chalés</a>
-        </div>
-        <div class="hero-badges" id="heroBadges"></div>
-      </div>
-      <div class="hero-slides" id="heroSlides" role="region" aria-label="Fotos da pousada">
-        <img class="on" src="assets/capa-frente.jpg" alt="Frente dos chalés da Pousada Encanto do Sol ao entardecer" width="1400" height="788" fetchpriority="high" />
-        <img src="assets/capa-fundos.jpg" alt="Parte de trás dos chalés, com calçada iluminada e jardim" width="1400" height="788" loading="lazy" />
-        <div class="dots" id="heroDots"></div>
-      </div>
-    </div>
-    <div class="waves" aria-hidden="true">
-      <svg class="w1" viewBox="0 0 2880 100" preserveAspectRatio="none"><path fill="#2b6ca3" fill-opacity=".55" d="M0 45C180 5 360 85 540 45s360-40 540 0 360 40 540 0 360-40 540 0 360 40 540 0 180-20 180-20V100H0Z"/></svg>
-      <svg class="w2" viewBox="0 0 2880 100" preserveAspectRatio="none"><path fill="#fffaf0" d="M0 65C240 25 480 105 720 65s480-40 720 0 480 40 720 0 480-40 720 0V100H0Z"/></svg>
-    </div>
-  </section>
-
-  <!-- DESTAQUES -->
-  <section class="destaques" aria-label="Destaques">
-    <div class="wrap dest-grid">
-      <div class="dest"><div class="bubble" data-ic="wave" data-s="30"></div><h3>Pertinho do mar</h3><p>Areia e ondas a poucos passos da sua porta.</p></div>
-      <div class="dest"><div class="bubble" data-ic="leaf" data-s="30"></div><h3>Natureza por perto</h3><p>Coqueiros, verde e muito silêncio.</p></div>
-      <div class="dest"><div class="bubble" data-ic="sun" data-s="30"></div><h3>Pôr do sol</h3><p>Rede na varanda e o céu em chamas.</p></div>
-    </div>
-  </section>
-  <div class="tabua"></div>
-
-  <!-- CHALÉS -->
-  <section id="chales">
-    <div class="wrap">
-      <div class="sec-head center">
-        <span class="eyebrow">Nossas hospedagens</span>
-        <h2>Escolha o seu chalé</h2>
-        <p class="lead" style="margin-inline:auto">Cada chalé tem seu charme. Veja capacidade, comodidades e valor da diária.</p>
-      </div>
-      <div class="chales-grid" id="chalesGrid"><div class="empty">Carregando chalés…</div></div>
-    </div>
-  </section>
-
-  <!-- COMO RESERVAR -->
-  <section class="steps-sec" id="como">
-    <div class="wrap">
-      <div class="sec-head">
-        <span class="eyebrow">Simples e rápido</span>
-        <h2>Como reservar</h2>
-        <p class="lead">Sem burocracia: você faz a pré-reserva aqui e a gente confirma direto com você.</p>
-      </div>
-      <div class="steps">
-        <div class="step"><h3>Escolha chalé e datas</h3><p>Veja no calendário os dias livres e selecione entrada e saída.</p></div>
-        <div class="step"><h3>Envie seus dados</h3><p>Preencha nome e WhatsApp. Sua pré-reserva fica guardada para você.</p></div>
-        <div class="step"><h3>Confirme com a gente</h3><p>Combinamos o sinal pelo WhatsApp e sua reserva é confirmada. Só chegar!</p></div>
-      </div>
-    </div>
-  </section>
-  <div class="tabua"></div>
-
-  <!-- RESERVA -->
-  <section class="reserva" id="reservar">
-    <div class="wrap">
-      <div class="sec-head center">
-        <span class="eyebrow">Reserva online</span>
-        <h2>Garanta suas datas</h2>
-        <p class="lead" style="margin-inline:auto">Datas riscadas já estão ocupadas. Selecione a entrada e depois a saída.</p>
-      </div>
-
-      <div class="book" id="bookArea">
-        <div>
-          <div class="panel">
-            <h3><span class="n">1</span> Escolha o chalé</h3>
-            <div class="pick" id="pick"></div>
-          </div>
-          <div class="panel">
-            <h3><span class="n">2</span> Escolha as datas</h3>
-            <div id="calendar"></div>
-            <div class="range-box">
-              <div><small>Entrada</small><b id="rIn">—</b></div>
-              <div><small>Saída</small><b id="rOut">—</b></div>
-            </div>
-            <p class="note" id="timesNote"></p>
-          </div>
-        </div>
-
-        <div class="panel" id="formPanel" style="position:sticky;top:84px">
-          <div id="formView">
-            <h3><span class="n">3</span> Seus dados</h3>
-            <div class="resumo" id="resumo"></div>
-            <div id="formErr"></div>
-            <form id="form" novalidate>
-              <!-- campo isca para robôs: pessoas não veem nem preenchem -->
-              <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="fSite">Não preencha</label><input id="fSite" name="site" tabindex="-1" autocomplete="off" /></div>
-              <div class="field"><label for="fNome">Nome completo</label><input id="fNome" name="nome" autocomplete="name" required maxlength="100" /></div>
-              <div class="field"><label for="fTel">WhatsApp</label><input id="fTel" name="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" required /></div>
-              <div class="field"><label>Hóspedes</label><div id="guests"></div></div>
-              <div class="field"><label for="fEmail">E-mail <span class="hint">(opcional)</span></label><input id="fEmail" name="email" type="email" autocomplete="email" maxlength="120" /></div>
-              <div class="field"><label for="fObs">Observações <span class="hint">(opcional)</span></label><textarea id="fObs" name="obs" maxlength="500" placeholder="Horário previsto de chegada, pet, pedidos especiais…"></textarea></div>
-              <button class="btn btn-sun" style="width:100%" id="submitBtn" type="submit">Enviar pré-reserva</button>
-              <p class="note" id="sinalNote"></p>
-            </form>
-          </div>
-          <div id="okView" hidden></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- CONTATO -->
-  <section class="contato" id="contato">
-    <div class="wrap contato-grid">
-      <div>
-        <span class="eyebrow">Fale com a gente</span>
-        <h2 style="margin:10px 0 12px">Contato e localização</h2>
-        <p class="lead">Dúvidas sobre datas, grupos grandes ou pacotes? Chama no WhatsApp.</p>
-        <div class="info-list" id="infoList"></div>
-      </div>
-      <div class="map" id="mapBox"></div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <img src="assets/logo-small.png?v=2" alt=""  />
-  <p>© <span id="year"></span> Pousada Encanto do Sol · Todos os direitos reservados</p>
-  <p style="margin-top:6px;opacity:.7">Feito com carinho, pé na areia.</p>
-  <p class="credito">Site desenvolvido por <a href="https://victorinoeng.com.br/" target="_blank" rel="noopener">Victorino Eng</a></p>
-</footer>
-
-<a class="fab" id="fab" href="#" target="_blank" rel="noopener" aria-label="Falar no WhatsApp"></a>
-
-<!-- modal de detalhes do chalé -->
-<div class="modal-bg" id="modalBg" role="dialog" aria-modal="true" aria-labelledby="mTitle">
-  <div class="modal" id="modal"></div>
-</div>
-
-<script type="module" src="js/app.js"></script>
+  <div id="root"></div>
+  <noscript><p style="padding:20px;text-align:center">Ative o JavaScript para ver os chalés e reservar, ou chame no WhatsApp: (27) 99908-1774.</p></noscript>
+  <script type="module" src="/src/site/main.jsx"></script>
 </body>
 </html>

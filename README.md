@@ -1,77 +1,89 @@
 # Pousada Encanto do Sol
 
-Site de apresentação + reservas online + painel administrativo.
-HTML/CSS/JS puro (sem build) + Firebase (Firestore e Authentication). Publicação: GitHub (privado) → Netlify.
+Site de apresentação + reservas online + painel administrativo instalável (app no celular com aviso de cada reserva).
+**React + Vite** no front-end, **Supabase** (Postgres, Auth, Storage, Realtime e Edge Functions) no back-end. Publicação: GitHub → Netlify.
 
 ```
-index.html        página principal (apresentação, chalés, reserva online)
-admin.html        painel de controle das reservas (login)
-js/config.js      <- COLE AQUI as chaves do Firebase e os dados de contato
-js/db.js          camada de dados (Firebase ou modo demonstração)
-firestore.rules   regras de segurança para colar no console do Firebase
+index.html                 página do site (carrega src/site)
+admin/index.html           painel (carrega src/admin) — endereço /admin/
+src/lib/config.js          <- dados de contato, regras de reserva e chaves PÚBLICAS do Supabase
+src/lib/db.js              camada de dados (todas as leituras/gravações no Supabase)
+src/site/                  site público (chalés, calendário, pré-reserva)
+src/admin/                 painel (reservas, calendário, chalés, preços, usuários, notificações)
+src/components/            calendário, seletor de hóspedes, janelas, avisos, ícones
+public/admin/              app instalável: manifesto, ícones e service worker (notificações)
+supabase/migrations/       banco: tabelas, regras de acesso (RLS), funções e gatilhos
+supabase/functions/        funções do servidor: notificar-reserva (push) e admin-usuarios
+scripts/migrar-firebase.mjs  cópia dos dados do Firebase para o Supabase
+tests/supabase.test.mjs    testes automáticos do banco e das regras de segurança
 ```
 
-## Testar agora (modo demonstração)
-Enquanto `js/config.js` estiver com `apiKey` vazio, tudo funciona com dados de exemplo salvos no navegador.
-Abra `index.html` por um servidor local (módulos ES não funcionam em `file://`):
-
+## Rodar no computador
 ```
-npx serve .          # ou: python -m http.server 8080
+npm install
+npm run dev
 ```
-Painel: `/admin.html` — qualquer e-mail, senha `demo123`.
+- Site: http://localhost:5173/
+- Painel: http://localhost:5173/admin/ (login com o e-mail master ou um administrador)
 
-## Ligar o Firebase
-1. Console Firebase → crie o projeto → **Build → Firestore Database** (modo produção, região `southamerica-east1`).
-2. **Build → Authentication → Sign-in method** → ative **E-mail/senha**. Em *Users*, crie o seu usuário admin.
-3. O usuário **master** é o e-mail em `MASTER_EMAIL` (`js/config.js`) e em `firestore.rules`. Crie a conta dele em *Users* (**Add user**).
-   Os demais administradores são criados no painel, aba **Usuários** (o master ou qualquer admin pode criar; o master nunca aparece para os admins).
-4. **Firestore → Regras**: cole o conteúdo de `firestore.rules` e publique.
-5. **Configurações do projeto → Seus apps → Web (`</>`)**: copie o `firebaseConfig` para `js/config.js`.
-6. **Authentication → Settings → Authorized domains**: adicione o domínio do Netlify (`seusite.netlify.app`).
-7. Abra `/admin.html`, entre e cadastre os chalés na aba **Chalés**.
+Outros comandos:
+```
+npm run build      # gera a pasta dist/ (o que vai para o ar)
+npm run preview    # abre o build em http://localhost:4173
+npm test           # testes do banco (cria dados de TESTE e apaga no final)
+npm run migrar     # copia de novo os dados do Firebase (ver abaixo)
+```
 
-### Coleções
-| Coleção | Conteúdo | Quem acessa |
+## Arquivos secretos (NUNCA vão para o GitHub — estão no .gitignore)
+- `.env` — chave secreta do Supabase, token de acesso, senha do banco, chaves das notificações.
+- `firebase-admin.json` — chave do Firebase (só para a migração; apague depois de desligar o Firebase).
+- `backup-firebase/` — cópia de segurança completa do Firestore, feita na migração.
+
+O que fica no código (`src/lib/config.js`) é só a chave **pública** do Supabase. Quem protege os dados são as regras do banco.
+
+## Banco de dados (Supabase)
+| Tabela | Conteúdo | Quem acessa |
 |---|---|---|
-| `chales` | nome, descrição, capacidade, quartos, preço, fotos, comodidades, ativo, ordem | leitura pública; escrita admin |
-| `reservas` | dados completos do hóspede | público só cria; admin lê/edita |
-| `ocupacao` | só chalé + datas + status (mesmo ID da reserva) | leitura pública (calendário) |
-| `admins` | administradores (nome, e-mail, ativo). O master não fica aqui | master e admins |
+| `chales` | nome, descrição, capacidade, camas, preço, temporadas, fotos, destaques… | todos leem; só admin altera |
+| `reservas` | reservas e bloqueios com os dados do hóspede | só admin (o site cria pela função `criar_pre_reserva`) |
+| `admins` | administradores do painel (o master NÃO fica aqui) | admin |
+| `push_subscriptions` | aparelhos que recebem notificação | cada um vê os seus |
 
-## Publicar (GitHub privado + Netlify)
+- **Fotos**: Supabase Storage, bucket `fotos` (público). No chalé aparecem como `foto:<arquivo>.jpg`; links `https://` também valem.
+- **Calendário público**: função `ocupacao()` (só chalé + datas, sem dados pessoais).
+- **Pré-reserva**: função `criar_pre_reserva()` confere TUDO no servidor (chalé visível, datas sem passado / até 2 anos / máx. 30 noites, capacidade, crianças, telefone, e-mail) e **calcula o valor noite a noite** com as temporadas. Limite de 3 envios por telefone por hora.
+- **Sem reserva dupla**: o banco recusa duas reservas ativas no mesmo chalé com noites em comum (até se chegarem no mesmo segundo).
+
+Para mudar o banco, crie um novo arquivo em `supabase/migrations/` e aplique no SQL Editor do Supabase.
+
+## Usuários
+- **Master**: `alexgoncalves_21@hotmail.com` (definido em `src/lib/config.js`, no banco e nas funções). Não aparece para os outros e ninguém consegue bloqueá-lo ou removê-lo.
+- **Administradores**: criados no painel, aba **Usuários** (o master ou qualquer admin pode criar). Bloquear corta o acesso na hora; remover apaga também a conta de login.
+- Cadastro público está **desligado**: ninguém cria conta sozinho.
+- "Esqueci minha senha" manda um link por e-mail que abre o painel para criar a nova senha.
+
+## App do painel + notificações
+1. No celular, abra `https://SEU-SITE/admin/` e entre.
+   - **Android (Chrome)**: botão **Instalar app** no topo (ou menu ⋮ → Instalar app).
+   - **iPhone (Safari, iOS 16.4+)**: Compartilhar → **Adicionar à Tela de Início**. No iPhone a notificação só funciona com o app instalado.
+2. Abra o app pelo ícone, toque em **Avisos → Ativar notificações** e permita.
+3. Use **Enviar notificação de teste** para conferir.
+
+A cada pré-reserva feita no site, o banco chama a função `notificar-reserva`, que envia o aviso para todos os aparelhos ativados (do master e dos admins ativos). Tocar no aviso abre o painel já na reserva. Com o painel aberto, a lista também atualiza sozinha (tempo real).
+
+## Publicar (Netlify)
+O `netlify.toml` já está pronto: o Netlify roda `npm run build` e publica a pasta `dist`.
+Se o site já existe no Netlify, basta enviar para o GitHub. Em **Site configuration → Build & deploy**, confira: Build command `npm run build`, Publish directory `dist`.
+
+## Migração do Firebase
+Feita em 26/11/2026 (`npm run migrar`): 5 chalés, 20 fotos (+20 miniaturas) e 0 reservas. Os usuários do Firebase não foram migrados (crie de novo na aba Usuários).
+Se o site antigo receber reservas antes de o novo ir ao ar, rode **antes de apagar o Firebase**:
 ```
-git init && git add . && git commit -m "site chales"
-# crie o repositório PRIVADO no GitHub e faça o push
+npm run migrar -- --so-reservas
 ```
-Netlify → **Add new site → Import from Git** → escolha o repositório. Build command: vazio. Publish directory: `.`
-(o `netlify.toml` já está pronto).
+(traz só as reservas novas, sem desfazer o que você editou nos chalés pelo painel novo).
 
-## Observações
-- Duas pessoas reservando o mesmo período no mesmo segundo: o site confere a disponibilidade antes de gravar, mas o Firestore não impede conflito simultâneo. Todas as reservas entram **pendentes** e você confirma — se houver duplicidade, cancele uma no painel.
-- Fotos: na edição do chalé, clique em **Escolher fotos** (do celular ou computador). Elas são reduzidas automaticamente e guardadas na coleção `fotos` do Firestore (não precisa do Firebase Storage). Links `https://` também funcionam.
-- O pagamento do sinal é combinado pelo WhatsApp (o % está em `SITE.sinalPercent`).
-
-## Segurança
-O que já está protegido:
-- **Regras do Firestore** (`firestore.rules`): visitante só lê chalés/fotos/calendário e só cria pré-reserva **pendente**, com valor, nome do chalé, capacidade, datas (sem passado, até 2 anos, máx. 30 noites) e telefone/e-mail conferidos no servidor. Datas no calendário só são marcadas junto com uma pré-reserva. Dados dos hóspedes: só admins leem.
-- **Admins**: o master (`MASTER_EMAIL`) nunca aparece para os outros e não pode ser criado/alterado/removido por eles; ninguém bloqueia ou remove a si mesmo; admin bloqueado perde o acesso na hora; conta criada fora do painel não entra.
-- **Site**: cabeçalhos de segurança (CSP, HSTS, anti-iframe) no `netlify.toml`; arquivos internos (README, regras, testes) não são publicados; campo isca + limite de envios contra robôs simples; todo texto digitado é escapado (sem injeção de código).
-- **Painel**: senha forte (8+ com letras e números) para novos admins, "Minha senha" para trocar a própria, saída automática após 2 h sem uso.
-
-Testes automáticos das regras (88 casos, incluindo tentativas de ataque):
-```
-cd tests && npm install && npm test
-```
-
-### Recomendado no console (não dá para fazer pelo código)
-1. **Firebase → Authentication → Settings → Password policy**: exigir 8+ caracteres com letras e números.
-2. **App Check (contra robôs/scripts)**: crie uma chave reCAPTCHA v3 em https://www.google.com/recaptcha/admin com o domínio do site, cole a "chave do site" em `SITE.appCheckSiteKey` (`js/config.js`), publique, registre o app em **Firebase → App Check** com a "chave secreta" e, depois de ver as requisições como "verificadas", clique em **Aplicar (Enforce)** no Firestore.
-3. **Plano Blaze com alerta de orçamento**: no plano grátis o Firestore para de responder ao passar de 50 mil leituras/dia (o site ficaria sem chalés). Com tráfego pago, ative o Blaze e crie um alerta de orçamento baixo (Google Cloud → Faturamento → Orçamentos).
-
-## Preços e temporadas
-- Cada chalé tem a **diária padrão** (aba Chalés) e pode ter **temporadas** (aba **Preços**): período + valor por noite. A noite que cai na temporada usa o valor dela; as outras usam a padrão. O total é somado noite a noite.
-- A aba Preços aplica a diária padrão a todos os chalés de uma vez e cria/edita/exclui temporadas para todos ou só alguns chalés (sem sobreposição no mesmo chalé).
-- O Firestore confere o total da pré-reserva dentro da faixa (noites × menor diária) a (noites × maior diária) de cada chalé (`precoMin`/`precoMax`, gravados pelo painel). O painel recalcula o valor exato e marca com ⚠ as pré-reservas pendentes cujo total não bate com a tabela.
-
-## Detalhes do chalé (destaques e categorias)
-No painel, em **Chalés → Editar**: **Destaques com ícone** (lista no topo dos detalhes, ex.: Wi-Fi grátis, 30 m²) e **Comodidades por categoria** (Banheiro, Entretenimento…, um item por linha). Sem ícone escolhido, o sistema escolhe pelo texto. Marque "Aplicar aos outros chalés" para copiar para todos.
+## Limites do plano grátis do Supabase
+- E-mails de "esqueci minha senha": no máximo ~2 por hora e com texto padrão (em inglês). Para personalizar e liberar, configure um SMTP próprio em Authentication → Emails.
+- Projeto grátis **pausa após 7 dias sem nenhum acesso** (o site com visitas já conta como acesso).
+- Proteção contra senhas vazadas (HaveIBeenPwned) só no plano Pro.

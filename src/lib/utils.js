@@ -1,4 +1,4 @@
-// Utilidades compartilhadas (datas, formatação, segurança, ícones)
+// Utilidades compartilhadas (datas, formatação, preços, ícones) — usadas no site e no painel
 
 export const pad = (n) => String(n).padStart(2, "0");
 
@@ -33,13 +33,6 @@ export const brl = (n) =>
 
 export const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 export const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
-
-/** Escapa HTML — SEMPRE usar ao inserir texto vindo de usuário em innerHTML */
-export const esc = (v) =>
-  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-export const $ = (sel, root = document) => root.querySelector(sel);
-export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 /** Só dígitos; adiciona 55 se parecer número brasileiro sem DDI */
 export function waNumber(phone) {
@@ -78,26 +71,8 @@ export function busyNights(list, chaleId) {
   return set;
 }
 
-export function toast(msg, type = "ok") {
-  let box = document.getElementById("toasts");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "toasts";
-    document.body.appendChild(box);
-  }
-  const t = document.createElement("div");
-  t.className = `toast ${type}`;
-  t.textContent = msg;
-  box.appendChild(t);
-  requestAnimationFrame(() => t.classList.add("show"));
-  setTimeout(() => {
-    t.classList.remove("show");
-    setTimeout(() => t.remove(), 300);
-  }, 3800);
-}
-
 // Ícones (stroke, 24x24)
-const P = {
+export const ICON_PATHS = {
   wave: '<path d="M2 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/><path d="M2 6c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
@@ -167,8 +142,6 @@ export function guessIcon(texto = "") {
   ];
   return (regras.find(([re]) => re.test(t)) || [0, "check"])[1];
 }
-export const icon = (name, size = 20) =>
-  `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ""}</svg>`;
 
 // ---------------------------------------------------------------- preços e temporadas
 // chale.preco = diária padrão; chale.temporadas = [{ id, nome, inicio, fim, preco }] (fim = último dia, inclusive)

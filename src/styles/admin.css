@@ -161,3 +161,15 @@ code { background: var(--areia-2); padding: 1px 6px; border-radius: 6px; }
 
 /* o padding global de "section" (site público) não vale no painel */
 .adm-main section { padding: 0; }
+
+/* notificações push e app instalado */
+.push-box { margin-bottom: 20px; border-left: 6px solid var(--manga); }
+.push-box h3 { display: flex; align-items: center; gap: 8px; font-size: 1.4rem; margin-bottom: 6px; }
+.push-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.modal .push-box { box-shadow: none; padding: 0 0 0 14px; margin: 0; }
+.passos { padding-left: 22px; display: grid; gap: 8px; font-weight: 600; }
+/* app instalado no iPhone: respeita a área do relógio/notch */
+@supports (padding: env(safe-area-inset-top)) {
+  .adm-top { padding-top: env(safe-area-inset-top); }
+  .adm-main { padding-bottom: env(safe-area-inset-bottom); }
+}

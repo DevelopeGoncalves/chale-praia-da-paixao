@@ -1,38 +1,21 @@
-# Site estático: não há build. O Netlify publica a própria pasta.
+# React + Vite: o Netlify roda o build e publica só a pasta "dist"
+# (arquivos do projeto como .env, firebase-admin.json, scripts e supabase/ nunca vão para o ar)
 [build]
-  publish = "."
+  command = "npm run build"
+  publish = "dist"
 
-# Arquivos internos do projeto não ficam acessíveis pelo navegador
+[build.environment]
+  NODE_VERSION = "22"
+
+# endereço antigo do painel
 [[redirects]]
-  from = "/README.md"
-  to = "/404.html"
-  status = 404
-  force = true
+  from = "/admin.html"
+  to = "/admin/"
+  status = 301
 [[redirects]]
-  from = "/firestore.rules"
-  to = "/404.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/netlify.toml"
-  to = "/404.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/.gitignore"
-  to = "/404.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/tests/*"
-  to = "/404.html"
-  status = 404
-  force = true
-[[redirects]]
-  from = "/.git/*"
-  to = "/404.html"
-  status = 404
-  force = true
+  from = "/admin"
+  to = "/admin/"
+  status = 301
 
 [[headers]]
   for = "/*"
@@ -43,32 +26,29 @@
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
     Cross-Origin-Opener-Policy = "same-origin"
-    # Só carrega scripts do próprio site e do Firebase/Google; bloqueia scripts injetados
-    Content-Security-Policy = "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.google.com; frame-src https://www.google.com https://www.recaptcha.net https://chale-praia-da-paixao.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+    # Só carrega scripts do próprio site; dados e fotos vêm do Supabase; mapa do Google
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self'; connect-src 'self' https://tceewbmvuguklvrofnjb.supabase.co wss://tceewbmvuguklvrofnjb.supabase.co; frame-src https://www.google.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
 
 [[headers]]
-  for = "/admin.html"
+  for = "/admin/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+
+# o service worker precisa ser sempre o mais novo
+[[headers]]
+  for = "/admin/sw.js"
+  [headers.values]
     Cache-Control = "no-cache, no-store"
+    Service-Worker-Allowed = "/admin/"
 
 [[headers]]
-  for = "/admin"
+  for = "/admin/manifest.webmanifest"
   [headers.values]
-    X-Robots-Tag = "noindex, nofollow"
-    Cache-Control = "no-cache, no-store"
+    Content-Type = "application/manifest+json"
 
+# arquivos com nome "carimbado" pelo Vite (e as imagens com ?v=) podem ficar em cache por 1 ano
 [[headers]]
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
-
-[[headers]]
-  for = "/js/*"
-  [headers.values]
-    Cache-Control = "no-cache"
-
-[[headers]]
-  for = "/css/*"
-  [headers.values]
-    Cache-Control = "no-cache"

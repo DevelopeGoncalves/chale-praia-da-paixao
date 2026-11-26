@@ -4,3 +4,10 @@
 Thumbs.db
 node_modules/
 *-debug.log
+
+# Chaves da migração Firebase -> Supabase (nunca enviar ao GitHub)
+firebase-admin.json
+.env.*
+backup-firebase/
+dist/
+supabase/.temp/
