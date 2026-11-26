@@ -58,7 +58,7 @@ O que já está protegido:
 - **Site**: cabeçalhos de segurança (CSP, HSTS, anti-iframe) no `netlify.toml`; arquivos internos (README, regras, testes) não são publicados; campo isca + limite de envios contra robôs simples; todo texto digitado é escapado (sem injeção de código).
 - **Painel**: senha forte (8+ com letras e números) para novos admins, "Minha senha" para trocar a própria, saída automática após 2 h sem uso.
 
-Testes automáticos das regras (78 casos, incluindo tentativas de ataque):
+Testes automáticos das regras (82 casos, incluindo tentativas de ataque):
 ```
 cd tests && npm install && npm test
 ```

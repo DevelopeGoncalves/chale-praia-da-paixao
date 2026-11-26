@@ -46,13 +46,15 @@ service cloud.firestore {
     function chalePath(id) {
       return /databases/$(database)/documents/chales/$(id);
     }
-    // chalé existe, está visível no site, e nome/valor/capacidade conferem com o cadastro
+    // chalé existe, está visível no site, e nome/valor/capacidade/limite de crianças conferem com o cadastro
     function chaleOk(d) {
       return d.chaleId is string && exists(chalePath(d.chaleId))
         && get(chalePath(d.chaleId)).data.get('ativo', true) != false
         && d.chaleNome == get(chalePath(d.chaleId)).data.nome
         && d.total == get(chalePath(d.chaleId)).data.preco * d.noites
-        && d.hospedes <= get(chalePath(d.chaleId)).data.capacidade;
+        && d.hospedes <= get(chalePath(d.chaleId)).data.capacidade
+        // limite de crianças definido no painel (padrão: capacidade - 1, sempre com pelo menos 1 adulto)
+        && d.criancas.size() <= get(chalePath(d.chaleId)).data.get('maxCriancas', get(chalePath(d.chaleId)).data.capacidade - 1);
     }
 
     // ------------------------------------------------------------------ ADMINISTRADORES

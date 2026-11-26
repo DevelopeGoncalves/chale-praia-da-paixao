@@ -100,6 +100,7 @@ export async function listChales({ onlyActive = false } = {}) {
 export async function saveChale(c) {
   const data = {
     nome: c.nome, descricao: c.descricao || "", capacidade: Number(c.capacidade) || 2, quartos: Number(c.quartos) || 1,
+    maxCriancas: Math.max(0, Math.min(Number.isFinite(Number(c.maxCriancas)) && String(c.maxCriancas) !== "" ? Math.floor(Number(c.maxCriancas)) : (Number(c.capacidade) || 2) - 1, (Number(c.capacidade) || 2) - 1)),
     preco: Number(c.preco) || 0, fotos: c.fotos || [], comodidades: c.comodidades || [], ativo: c.ativo !== false, ordem: Number(c.ordem) || 99,
   };
   if (isDemo) {

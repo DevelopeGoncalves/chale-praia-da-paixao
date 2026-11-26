@@ -1,6 +1,6 @@
 import { SITE } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
-import { guestSummary, mountGuests } from "./guests.js";
+import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
 import { createReserva, hydrateFotos, isDemo, listChales, listOcupacao } from "./db.js";
 import { $, $$, addDays, brl, busyNights, dateBR, esc, icon, maskPhone, nightsBetween, today, waLink } from "./utils.js";
 
@@ -156,7 +156,7 @@ function openDetails(id) {
   $("#modal").innerHTML = `
     <div class="modal-head"><h3 id="mTitle">${esc(c.nome)}</h3><button class="x" data-close aria-label="Fechar">${icon("x")}</button></div>
     ${fotos ? `<div class="gallery" aria-label="Fotos do ${esc(c.nome)}">${fotos}</div>${c.fotos.length > 1 ? `<p class="hint gal-hint">Arraste para o lado para ver todas as fotos →</p>` : ""}` : ""}
-    <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
+    <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes${kidsLimit(c) < c.capacidade - 1 ? ` (até ${kidsLimit(c)} criança${kidsLimit(c) === 1 ? "" : "s"})` : ""}</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
     ${c.descricao ? `<p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>` : ""}
     ${(c.comodidades || []).length ? `<h4 class="mh">O que tem no chalé</h4><div class="amen" style="margin-bottom:18px">${c.comodidades.map((a) => `<span>${esc(a)}</span>`).join("")}</div>` : ""}
     <div class="card-foot"><div class="price"><small>diária</small><b>${brl(c.preco)}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>
@@ -198,7 +198,7 @@ function chooseChale(id, scroll = false) {
     cal.setBusy(busyNights(state.ocup, id));
     cal.clear(false);
   }
-  guests.setMax(c.capacidade);
+  guests.setMax(c.capacidade, kidsLimit(c));
   updateSummary();
   if (scroll) $("#reservar").scrollIntoView({ behavior: "smooth" });
 }

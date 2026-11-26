@@ -1,6 +1,6 @@
 import { SITE } from "./config.js";
 import * as DB from "./db.js";
-import { guestSummary, mountGuests } from "./guests.js";
+import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
 import { $, $$, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, today, toast, waLink } from "./utils.js";
 
 const S = {
@@ -343,7 +343,7 @@ function renderChales() {
               (c) => `<div class="ch ${c.ativo === false ? "off" : ""}">
       <div class="pic" ${c.fotos?.[0] ? `data-foto="${esc(c.fotos[0])}"` : ""}></div>
       <div class="in"><h3>${esc(c.nome)}</h3>
-        <p class="muted">${c.capacidade} hóspedes · ${c.quartos} quarto(s) · <b>${brl(c.preco)}</b>/noite</p>
+        <p class="muted">${c.capacidade} hóspedes (até ${kidsLimit(c)} criança${kidsLimit(c) === 1 ? "" : "s"}) · ${c.quartos} quarto(s) · <b>${brl(c.preco)}</b>/noite</p>
         ${c.ativo === false ? `<span class="st st-cancelada">Oculto no site</span>` : `<span class="st st-confirmada">Visível no site</span>`}
         <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-ghost btn-sm" data-act="edit-chale" data-id="${esc(c.id)}">${icon("edit", 15)} Editar</button><button class="btn btn-sm" style="background:#ffd2cf;color:var(--hibisco)" data-act="del-chale" data-id="${esc(c.id)}">${icon("trash", 15)}</button></div>
       </div></div>`
@@ -577,13 +577,13 @@ function openNewRes({ chaleId, checkIn } = {}) {
   const f = $("#nrForm");
   let totalManual = false;
   let chaleAtual = null;
-  const guests = mountGuests($("#nrGuests"), { max: chaleById(cid)?.capacidade || 2, adults: 2 });
+  const guests = mountGuests($("#nrGuests"), { max: chaleById(cid)?.capacidade || 2, maxKids: kidsLimit(chaleById(cid) || { capacidade: 2 }), adults: 2 });
   const upd = () => {
     const tipo = f.tipo.value;
     $("#nrGuest").hidden = tipo === "bloqueio";
     const c = chaleById(f.chale.value);
     if (c && c.id !== chaleAtual) {
-      if (chaleAtual !== null) guests.setMax(c.capacidade); // só ao trocar de chalé (não perde o foco ao digitar)
+      if (chaleAtual !== null) guests.setMax(c.capacidade, kidsLimit(c)); // só ao trocar de chalé (não perde o foco ao digitar)
       chaleAtual = c.id;
     }
     const n = f.in.value && f.out.value ? nightsBetween(f.in.value, f.out.value) : 0;
@@ -634,7 +634,8 @@ function openChaleForm(c = {}) {
       <div class="field"><label>Nome do chalé</label><input name="nome" value="${esc(c.nome || "")}" maxlength="80" required /></div>
       <div class="field"><label>Descrição</label><textarea name="descricao" maxlength="600">${esc(c.descricao || "")}</textarea></div>
       <div class="mod-grid">
-        <div class="field"><label>Capacidade (pessoas)</label><input type="number" name="capacidade" min="1" value="${c.capacidade || 2}" /></div>
+        <div class="field"><label>Máximo de pessoas</label><input type="number" name="capacidade" min="1" max="50" value="${c.capacidade || 2}" /><span class="hint">Adultos + crianças</span></div>
+        <div class="field"><label>Máximo de crianças</label><input type="number" name="maxCriancas" min="0" max="49" value="${c.id ? kidsLimit(c) : 1}" /><span class="hint">De 0 a 17 anos, dentro do máximo de pessoas. Use 0 para não aceitar crianças.</span></div>
         <div class="field"><label>Quartos</label><input type="number" name="quartos" min="1" value="${c.quartos || 1}" /></div>
         <div class="field"><label>Diária (R$)</label><input type="number" name="preco" min="0" step="0.01" value="${c.preco ?? ""}" /></div>
         <div class="field"><label>Ordem na lista</label><input type="number" name="ordem" min="1" value="${c.ordem || S.chales.length + 1}" /></div>
@@ -726,7 +727,7 @@ function openChaleForm(c = {}) {
       btn.textContent = "Salvando…";
       const refs = fotos.map((p) => p.ref);
       await DB.saveChale({
-        id: c.id, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, quartos: f.quartos.value,
+        id: c.id, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, maxCriancas: f.maxCriancas.value, quartos: f.quartos.value,
         preco: f.preco.value, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos: refs, ativo: f.ativo.checked,
       });
       await DB.deleteFotos(original.filter((r) => !refs.includes(r)));

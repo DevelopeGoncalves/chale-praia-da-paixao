@@ -15,12 +15,20 @@ export function guestSummary(r) {
   return parts.join(" · ");
 }
 
+/** Limite de crianças (0 a 17 anos) de um chalé: o definido no painel, nunca acima de "capacidade - 1" (precisa de 1 adulto) */
+export function kidsLimit(c) {
+    const cap = Math.max(1, Number(c?.capacidade) || 1);
+    const v = c?.maxCriancas == null ? cap - 1 : Number(c.maxCriancas);
+    return Math.max(0, Math.min(Number.isFinite(v) ? v : cap - 1, cap - 1));
+}
+
 /**
  * @param {HTMLElement} root
  * @param {{max?:number, adults?:number, showPets?:boolean, onChange?:()=>void}} opts
  */
-export function mountGuests(root, { max = 2, adults = 2, showPets = true, onChange = () => {} } = {}) {
-  const st = { max, adultos: Math.max(1, Math.min(adults, max)), idades: [], pets: false };
+export function mountGuests(root, { max = 2, maxKids = null, adults = 2, showPets = true, onChange = () => {} } = {}) {
+  const st = { max, maxKids: maxKids ?? max - 1, adultos: Math.max(1, Math.min(adults, max)), idades: [], pets: false };
+  const kidsFull = () => st.idades.length >= st.maxKids;
   const total = () => st.adultos + st.idades.length;
 
   const stepper = (key, val, minus, plus) => `
@@ -35,7 +43,7 @@ export function mountGuests(root, { max = 2, adults = 2, showPets = true, onChan
     root.innerHTML = `
       <div class="guests">
         <div class="g-row"><div><b>Adultos</b></div>${stepper("a", st.adultos, st.adultos > 1, !cheio)}</div>
-        <div class="g-row"><div><b>Crianças</b><small>0 a 17 anos</small></div>${stepper("c", st.idades.length, st.idades.length > 0, !cheio)}</div>
+        <div class="g-row"><div><b>Crianças</b><small>0 a 17 anos${st.maxKids > 0 ? ` · até ${st.maxKids} neste chalé` : " · não aceitas neste chalé"}</small></div>${stepper("c", st.idades.length, st.idades.length > 0, !cheio && !kidsFull())}</div>
         ${
           st.idades.length
             ? `<div class="ages">${st.idades
@@ -63,7 +71,7 @@ export function mountGuests(root, { max = 2, adults = 2, showPets = true, onChan
     const k = b.dataset.g;
     if (k === "a+" && total() < st.max) st.adultos++;
     if (k === "a-" && st.adultos > 1) st.adultos--;
-    if (k === "c+" && total() < st.max) st.idades.push(null);
+    if (k === "c+" && total() < st.max && !kidsFull()) st.idades.push(null);
     if (k === "c-" && st.idades.length) st.idades.pop();
     render();
     onChange();
@@ -84,8 +92,10 @@ export function mountGuests(root, { max = 2, adults = 2, showPets = true, onChan
       completo: st.idades.every((a) => a !== null),
     }),
     /** muda o limite do chalé e reduz o excesso (primeiro crianças, depois adultos) */
-    setMax(n) {
+    setMax(n, kids = null) {
       st.max = Math.max(1, n);
+      st.maxKids = Math.max(0, Math.min(kids ?? st.max - 1, st.max - 1));
+      while (st.idades.length > st.maxKids) st.idades.pop();
       while (total() > st.max) st.idades.length ? st.idades.pop() : st.adultos--;
       st.adultos = Math.max(1, st.adultos);
       render();

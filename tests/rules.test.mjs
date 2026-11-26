@@ -9,7 +9,7 @@ const MASTER = "alexgoncalves_21@hotmail.com";
 
 await env.withSecurityRulesDisabled(async (c) => {
   const db = c.firestore();
-  await setDoc(doc(db, "chales/c1"), { nome: "Chalé 1", preco: 500, capacidade: 5, quartos: 1, ativo: true, fotos: [], comodidades: [], ordem: 1, descricao: "" });
+  await setDoc(doc(db, "chales/c1"), { nome: "Chalé 1", preco: 500, capacidade: 5, maxCriancas: 2, quartos: 1, ativo: true, fotos: [], comodidades: [], ordem: 1, descricao: "" });
   await setDoc(doc(db, "chales/c2"), { nome: "Chalé Oculto", preco: 300, capacidade: 2, ativo: false });
   await setDoc(doc(db, "chales/c3"), { nome: "Chalé Quebrado", preco: 380.5, capacidade: 3, ativo: true });
   await setDoc(doc(db, "admins/adminA"), { nome: "A", email: "a@x.com", ativo: true });
@@ -64,6 +64,10 @@ await T("NÃO frauda nome do chalé", "visitante", false, pre({ chaleNome: "Outr
 await T("NÃO passa da capacidade", "visitante", false, pre({ hospedes: 9 }));
 await T("NÃO passa da capacidade (adultos + crianças)", "visitante", false, pre({ hospedes: 6, adultos: 4, criancas: [3, 5] }));
 await T("família com crianças (2 adultos + 2 crianças de 3 e 10 anos + pet)", "visitante", true, pre({ hospedes: 4, adultos: 2, criancas: [3, 10], pets: true }));
+await T("NÃO passa do limite de crianças do chalé (máx. 2)", "visitante", false, pre({ hospedes: 4, adultos: 1, criancas: [3, 5, 9] }));
+await T("aceita exatamente o limite de crianças (2)", "visitante", true, pre({ hospedes: 3, adultos: 1, criancas: [3, 5] }));
+await T("chalé sem limite definido: padrão = capacidade - 1 (3 pessoas: 1 adulto + 2 crianças)", "visitante", true, pre({ chaleId: "c3", chaleNome: "Chalé Quebrado", hospedes: 3, adultos: 1, criancas: [4, 6], total: 761 }));
+await T("chalé sem limite definido: NÃO aceita só crianças (3 crianças, 0 adultos)", "visitante", false, pre({ chaleId: "c3", chaleNome: "Chalé Quebrado", hospedes: 3, adultos: 0, criancas: [4, 6, 8], total: 761 }));
 await T("aceita criança de 0 anos (bebê)", "visitante", true, pre({ hospedes: 3, adultos: 2, criancas: [0] }));
 await T("NÃO aceita criança de 18 anos (isso é adulto)", "visitante", false, pre({ hospedes: 3, adultos: 2, criancas: [18] }));
 await T("NÃO aceita idade negativa", "visitante", false, pre({ hospedes: 3, adultos: 2, criancas: [-1] }));
