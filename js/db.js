@@ -39,7 +39,8 @@ if (!isDemo) {
   }
   fs = fsMod;
   au = auMod;
-  db = fs.getFirestore(app);
+  // detecta sozinho redes/navegadores que bloqueiam a conexão em tempo real e usa o modo alternativo (evita ficar "carregando" para sempre)
+  db = fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
   auth = au.getAuth(app);
 }
 

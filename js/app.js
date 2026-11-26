@@ -1,8 +1,15 @@
-import { SITE } from "./config.js";
+import { SITE, firebaseConfig } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
 import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
-import { createReserva, hydrateFotos, isDemo, listChales, listOcupacao } from "./db.js";
 import { $, $$, addDays, brl, busyNights, dateBR, esc, icon, maskPhone, minPreco, nightsBetween, priceBreakdown, seasonsOf, today, waLink } from "./utils.js";
+
+// A conexão com o Firebase (db.js) carrega à parte: se demorar ou for bloqueada na rede da pessoa,
+// o resto do site (menu, fotos, contato, mapa) continua funcionando e a lista mostra erro + "Tentar de novo".
+const isDemo = !firebaseConfig.apiKey;
+const dbReady = import("./db.js");
+dbReady.catch(() => {});
+const comTempo = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("tempo esgotado")), ms))]);
+const hydrateFotos = (el) => dbReady.then((m) => m.hydrateFotos(el)).catch(() => {});
 
 const state = { chales: [], ocup: [], chale: null };
 let cal;
@@ -288,7 +295,7 @@ $("#form").addEventListener("submit", async (e) => {
     nome, telefone: tel, email, obs: $("#fObs").value.trim(), total: priceBreakdown(c, checkIn, checkOut).total,
   };
   try {
-    await createReserva(dados);
+    await (await dbReady).createReserva(dados);
     markSent();
     showSuccess(dados);
     await refreshOcup();
@@ -336,7 +343,7 @@ function showSuccess(d) {
 
 async function reloadChales() {
   try {
-    state.chales = await listChales({ onlyActive: true });
+    state.chales = await (await dbReady).listChales({ onlyActive: true });
     renderChales();
     renderPick();
     // mantém as datas escolhidas, só atualiza valor/nome do chalé
@@ -350,7 +357,7 @@ async function reloadChales() {
 }
 
 async function refreshOcup() {
-  state.ocup = await listOcupacao();
+  state.ocup = await (await dbReady).listOcupacao();
   if (state.chale) cal.setBusy(busyNights(state.ocup, state.chale.id));
 }
 
@@ -358,10 +365,12 @@ async function refreshOcup() {
 cal = new RangeCalendar($("#calendar"), { onChange: updateSummary });
 (async () => {
   try {
-    [state.chales, state.ocup] = await Promise.all([listChales({ onlyActive: true }), listOcupacao()]);
+    const m = await comTempo(dbReady, 20000);
+    [state.chales, state.ocup] = await comTempo(Promise.all([m.listChales({ onlyActive: true }), m.listOcupacao()]), 20000);
   } catch (e) {
     console.error(e);
-    $("#chalesGrid").innerHTML = `<div class="empty">Não foi possível carregar os chalés agora. Chame a gente no WhatsApp!</div>`;
+    $("#chalesGrid").innerHTML = `<div class="empty">Não conseguimos carregar os chalés agora.<br /><button class="btn btn-sun btn-sm" id="tentar" type="button" style="margin:12px 0">Tentar de novo</button><br />Ou chame a gente no WhatsApp!</div>`;
+    $("#tentar").addEventListener("click", () => location.reload());
     return;
   }
   renderChales();
