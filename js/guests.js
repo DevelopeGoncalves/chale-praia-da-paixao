@@ -1,6 +1,12 @@
 // Seletor de hóspedes (adultos, crianças com a idade de cada uma e pets) — usado no site e no painel.
 
-const AGES = Array.from({ length: 18 }, (_, i) => i);
+import { SITE } from "./config.js";
+
+/** Idade máxima de criança de um chalé (definida no painel; padrão em config.js; máximo 17) */
+export function maxAgeOf(c) {
+  const v = Number(c?.idadeCrianca);
+  return Math.max(0, Math.min(Number.isFinite(v) && c?.idadeCrianca != null && c.idadeCrianca !== "" ? Math.floor(v) : SITE.idadeCriancaPadrao ?? 17, 17));
+}
 export const ageLabel = (a) => (a === 0 ? "Menos de 1 ano" : a === 1 ? "1 ano" : `${a} anos`);
 const ageShort = (a) => (a === 0 ? "<1 ano" : a === 1 ? "1 ano" : `${a} anos`);
 
@@ -26,8 +32,8 @@ export function kidsLimit(c) {
  * @param {HTMLElement} root
  * @param {{max?:number, adults?:number, showPets?:boolean, onChange?:()=>void}} opts
  */
-export function mountGuests(root, { max = 2, maxKids = null, adults = 2, showPets = true, onChange = () => {} } = {}) {
-  const st = { max, maxKids: maxKids ?? max - 1, adultos: Math.max(1, Math.min(adults, max)), idades: [], pets: false };
+export function mountGuests(root, { max = 2, maxKids = null, maxAge = 17, adults = 2, showPets = true, onChange = () => {} } = {}) {
+  const st = { max, maxAge, maxKids: maxKids ?? max - 1, adultos: Math.max(1, Math.min(adults, max)), idades: [], pets: false };
   const kidsFull = () => st.idades.length >= st.maxKids;
   const total = () => st.adultos + st.idades.length;
 
@@ -43,14 +49,14 @@ export function mountGuests(root, { max = 2, maxKids = null, adults = 2, showPet
     root.innerHTML = `
       <div class="guests">
         <div class="g-row"><div><b>Adultos</b></div>${stepper("a", st.adultos, st.adultos > 1, !cheio)}</div>
-        <div class="g-row"><div><b>Crianças</b><small>0 a 17 anos${st.maxKids > 0 ? ` · até ${st.maxKids} neste chalé` : " · não aceitas neste chalé"}</small></div>${stepper("c", st.idades.length, st.idades.length > 0, !cheio && !kidsFull())}</div>
+        <div class="g-row"><div><b>Crianças</b><small>0 a ${st.maxAge} anos${st.maxKids > 0 ? ` · até ${st.maxKids} neste chalé` : " · não aceitas neste chalé"}${st.maxAge < 17 ? ` · a partir de ${st.maxAge + 1} anos conta como adulto` : ""}</small></div>${stepper("c", st.idades.length, st.idades.length > 0, !cheio && !kidsFull())}</div>
         ${
           st.idades.length
             ? `<div class="ages">${st.idades
                 .map(
                   (a, i) => `<label>Idade da criança ${i + 1}<select data-age="${i}">
                     <option value="" ${a === null ? "selected" : ""}>Selecione</option>
-                    ${AGES.map((n) => `<option value="${n}" ${a === n ? "selected" : ""}>${ageLabel(n)}</option>`).join("")}
+                    ${Array.from({ length: st.maxAge + 1 }, (_, n) => n).map((n) => `<option value="${n}" ${a === n ? "selected" : ""}>${ageLabel(n)}</option>`).join("")}
                   </select></label>`
                 )
                 .join("")}</div>`
@@ -92,7 +98,11 @@ export function mountGuests(root, { max = 2, maxKids = null, adults = 2, showPet
       completo: st.idades.every((a) => a !== null),
     }),
     /** muda o limite do chalé e reduz o excesso (primeiro crianças, depois adultos) */
-    setMax(n, kids = null) {
+    setMax(n, kids = null, age = null) {
+      if (age != null) {
+        st.maxAge = age;
+        st.idades = st.idades.map((a) => (a !== null && a > age ? null : a)); // idade acima do novo limite precisa ser escolhida de novo
+      }
       st.max = Math.max(1, n);
       st.maxKids = Math.max(0, Math.min(kids ?? st.max - 1, st.max - 1));
       while (st.idades.length > st.maxKids) st.idades.pop();

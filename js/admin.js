@@ -1,6 +1,6 @@
 import { DESTAQUES_PADRAO, SITE } from "./config.js";
 import * as DB from "./db.js";
-import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
+import { guestSummary, kidsLimit, maxAgeOf, mountGuests } from "./guests.js";
 import { $, $$, CHALE_ICONS, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, precoNoite, priceBreakdown, seasonsOf, today, toast, waLink } from "./utils.js";
 
 const S = {
@@ -749,13 +749,13 @@ function openNewRes({ chaleId, checkIn } = {}) {
   const f = $("#nrForm");
   let totalManual = false;
   let chaleAtual = null;
-  const guests = mountGuests($("#nrGuests"), { max: chaleById(cid)?.capacidade || 2, maxKids: kidsLimit(chaleById(cid) || { capacidade: 2 }), adults: 2 });
+  const guests = mountGuests($("#nrGuests"), { max: chaleById(cid)?.capacidade || 2, maxKids: kidsLimit(chaleById(cid) || { capacidade: 2 }), maxAge: maxAgeOf(chaleById(cid)), adults: 2 });
   const upd = () => {
     const tipo = f.tipo.value;
     $("#nrGuest").hidden = tipo === "bloqueio";
     const c = chaleById(f.chale.value);
     if (c && c.id !== chaleAtual) {
-      if (chaleAtual !== null) guests.setMax(c.capacidade, kidsLimit(c)); // só ao trocar de chalé (não perde o foco ao digitar)
+      if (chaleAtual !== null) guests.setMax(c.capacidade, kidsLimit(c), maxAgeOf(c)); // só ao trocar de chalé (não perde o foco ao digitar)
       chaleAtual = c.id;
     }
     const n = f.in.value && f.out.value ? nightsBetween(f.in.value, f.out.value) : 0;
@@ -807,8 +807,11 @@ function openChaleForm(c = {}) {
       <div class="field"><label>Nome do chalé</label><input name="nome" value="${esc(c.nome || "")}" maxlength="80" required /></div>
       <div class="field"><label>Descrição</label><textarea name="descricao" maxlength="600">${esc(c.descricao || "")}</textarea></div>
       <div class="mod-grid">
+        <div class="field"><label>Camas de casal</label><input type="number" name="camasCasal" min="0" max="10" value="${c.camasCasal || 0}" /></div>
+        <div class="field"><label>Camas de solteiro</label><input type="number" name="camasSolteiro" min="0" max="20" value="${c.camasSolteiro || 0}" /><span class="hint">Ao mudar as camas, o máximo de pessoas é recalculado (casal = 2, solteiro = 1). Você pode ajustar depois.</span></div>
         <div class="field"><label>Máximo de pessoas</label><input type="number" name="capacidade" min="1" max="50" value="${c.capacidade || 2}" /><span class="hint">Adultos + crianças</span></div>
-        <div class="field"><label>Máximo de crianças</label><input type="number" name="maxCriancas" min="0" max="49" value="${c.id ? kidsLimit(c) : 1}" /><span class="hint">De 0 a 17 anos, dentro do máximo de pessoas. Use 0 para não aceitar crianças.</span></div>
+        <div class="field"><label>Máximo de crianças</label><input type="number" name="maxCriancas" min="0" max="49" value="${c.id ? kidsLimit(c) : 1}" /><span class="hint">Dentro do máximo de pessoas. Use 0 para não aceitar crianças.</span></div>
+        <div class="field"><label>Criança vai até (anos)</label><input type="number" name="idadeCrianca" min="0" max="17" value="${maxAgeOf(c)}" /><span class="hint">Até essa idade conta como criança; a partir da seguinte conta como adulto.</span></div>
         <div class="field"><label>Quartos</label><input type="number" name="quartos" min="1" value="${c.quartos || 1}" /></div>
         <div class="field"><label>Diária padrão (R$)</label><input type="number" name="preco" min="0" step="0.01" value="${c.preco ?? ""}" /></div>
         <div class="field"><label>Ordem na lista</label><input type="number" name="ordem" min="1" value="${c.ordem || S.chales.length + 1}" /></div>
@@ -839,6 +842,13 @@ function openChaleForm(c = {}) {
     true
   );
   const f = $("#chForm");
+  // camas -> máximo de pessoas (casal = 2, solteiro = 1)
+  const recalc = () => {
+    const n = (Number(f.camasCasal.value) || 0) * 2 + (Number(f.camasSolteiro.value) || 0);
+    if (n > 0) f.capacidade.value = n;
+  };
+  f.camasCasal.addEventListener("input", recalc);
+  f.camasSolteiro.addEventListener("input", recalc);
   const original = [...(c.fotos || [])];
 
   // destaques com ícone e comodidades por categoria
@@ -944,7 +954,7 @@ function openChaleForm(c = {}) {
       btn.textContent = "Salvando…";
       const refs = fotos.map((p) => p.ref);
       const salvoId = await DB.saveChale({
-        id: c.id, destaques: dest, categorias: cats, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, maxCriancas: f.maxCriancas.value, quartos: f.quartos.value,
+        id: c.id, destaques: dest, categorias: cats, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, maxCriancas: f.maxCriancas.value, idadeCrianca: f.idadeCrianca.value, camasCasal: f.camasCasal.value, camasSolteiro: f.camasSolteiro.value, quartos: f.quartos.value,
         preco: f.preco.value, temporadas: c.temporadas, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos: refs, ativo: f.ativo.checked,
       });
       await DB.deleteFotos(original.filter((r) => !refs.includes(r)));

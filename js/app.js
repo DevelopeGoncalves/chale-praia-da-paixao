@@ -1,7 +1,7 @@
 import { SITE, firebaseConfig } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
-import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
-import { $, $$, addDays, brl, busyNights, dateBR, esc, guessIcon, icon, maskPhone, minPreco, nightsBetween, priceBreakdown, seasonsOf, today, waLink } from "./utils.js";
+import { guestSummary, kidsLimit, maxAgeOf, mountGuests } from "./guests.js";
+import { $, $$, addDays, brl, busyNights, dateBR, camasTexto, esc, guessIcon, icon, maskPhone, minPreco, nightsBetween, priceBreakdown, seasonsOf, today, waLink } from "./utils.js";
 
 // A conexão com o Firebase (db.js) carrega à parte: se demorar ou for bloqueada na rede da pessoa,
 // o resto do site (menu, fotos, contato, mapa) continua funcionando e a lista mostra erro + "Tentar de novo".
@@ -128,6 +128,7 @@ function renderChales() {
       <div class="card-body">
         <h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${icon("users", 17)} ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
+        ${camasTexto(c) ? `<p class="camas">${icon("bed", 16)} ${esc(camasTexto(c))}</p>` : ""}
         <p>${esc(c.descricao)}</p>
         <div class="amen">${chipsDoCard(c).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
         <div class="card-foot">
@@ -195,6 +196,7 @@ function openDetails(id) {
     <div class="modal-head"><h3 id="mTitle">${esc(c.nome)}</h3><button class="x" data-close aria-label="Fechar">${icon("x")}</button></div>
     ${fotos ? `<div class="gallery" aria-label="Fotos do ${esc(c.nome)}">${fotos}</div>${c.fotos.length > 1 ? `<p class="hint gal-hint">Arraste para o lado para ver todas as fotos →</p>` : ""}` : ""}
     <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes${kidsLimit(c) < c.capacidade - 1 ? ` (até ${kidsLimit(c)} criança${kidsLimit(c) === 1 ? "" : "s"})` : ""}</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
+    ${camasTexto(c) ? `<p class="camas">${icon("bed", 16)} ${esc(camasTexto(c))}</p>` : ""}
     ${c.descricao ? `<p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>` : ""}
     ${comodidadesHtml(c)}
     ${periodos(c)}
@@ -237,7 +239,7 @@ function chooseChale(id, scroll = false) {
     cal.setBusy(busyNights(state.ocup, id));
     cal.clear(false);
   }
-  guests.setMax(c.capacidade, kidsLimit(c));
+  guests.setMax(c.capacidade, kidsLimit(c), maxAgeOf(c));
   updateSummary();
   if (scroll) $("#reservar").scrollIntoView({ behavior: "smooth" });
 }
@@ -261,7 +263,7 @@ function updateSummary() {
 }
 
 // ---------- hóspedes (adultos, crianças com idade, pets) ----------
-const guests = mountGuests($("#guests"), { max: 2, adults: 2, showPets: SITE.aceitaPets !== false });
+const guests = mountGuests($("#guests"), { max: 2, maxAge: SITE.idadeCriancaPadrao ?? 17, adults: 2, showPets: SITE.aceitaPets !== false });
 
 // ---------- envio ----------
 $("#fTel").addEventListener("input", (e) => (e.target.value = maskPhone(e.target.value)));

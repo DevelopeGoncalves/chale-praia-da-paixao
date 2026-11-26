@@ -111,6 +111,8 @@ export async function saveChale(c) {
     .slice(0, 12);
   const data = {
     destaques, categorias,
+    camasCasal: Math.max(0, Math.min(10, Math.floor(Number(c.camasCasal)) || 0)), camasSolteiro: Math.max(0, Math.min(20, Math.floor(Number(c.camasSolteiro)) || 0)),
+    idadeCrianca: c.idadeCrianca == null || c.idadeCrianca === "" || !Number.isFinite(Number(c.idadeCrianca)) ? null : Math.max(0, Math.min(17, Math.floor(Number(c.idadeCrianca)))),
     temporadas, precoMin: Math.min(...faixa), precoMax: Math.max(...faixa), // as regras do Firestore usam a faixa para conferir o total
     nome: c.nome, descricao: c.descricao || "", capacidade: Number(c.capacidade) || 2, quartos: Number(c.quartos) || 1,
     maxCriancas: Math.max(0, Math.min(Number.isFinite(Number(c.maxCriancas)) && String(c.maxCriancas) !== "" ? Math.floor(Number(c.maxCriancas)) : (Number(c.capacidade) || 2) - 1, (Number(c.capacidade) || 2) - 1)),

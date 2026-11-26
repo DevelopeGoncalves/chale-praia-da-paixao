@@ -54,6 +54,7 @@ export const SITE = {
   // Vídeo padrão dos chalés (aparece nos detalhes de todos eles). Deixe vazio para ocultar.
   videoChales: "assets/chales.mp4?v=1",
   videoPoster: "assets/chales-poster.jpg?v=1",
+  idadeCriancaPadrao: 13, // criança = de 0 até esta idade; a partir da idade seguinte conta como adulto (cada chalé pode mudar no painel)
   aceitaPets: true, // mostra a opção "Viajando com pets?" na reserva (false = oculta)
   maxNoites: 30, // máximo de noites numa pré-reserva pelo site (as regras do Firestore também limitam a 30)
 

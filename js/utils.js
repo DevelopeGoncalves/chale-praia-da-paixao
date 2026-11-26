@@ -197,3 +197,13 @@ export function priceBreakdown(c, checkIn, checkOut) {
   }
   return { total: Math.round(total * 100) / 100, noites, groups };
 }
+
+/** "1 cama de casal + 2 de solteiro" (vazio se o chalé não tem as camas cadastradas) */
+export function camasTexto(c) {
+  const a = Number(c?.camasCasal) || 0;
+  const b = Number(c?.camasSolteiro) || 0;
+  const p = [];
+  if (a) p.push(`${a} cama${a > 1 ? "s" : ""} de casal`);
+  if (b) p.push(`${b} ${a ? "" : b > 1 ? "camas " : "cama "}de solteiro`.replace("  ", " "));
+  return p.join(" + ");
+}
