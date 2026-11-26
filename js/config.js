@@ -36,7 +36,7 @@ export const SITE = {
   checkInHora: "14:00",
   checkOutHora: "12:00",
   minNoites: 1,
-  sinalPercent: 30, // % de sinal solicitado para confirmar a reserva (apenas texto informativo)
+  sinalPercent: 50, // % de sinal solicitado para confirmar a reserva (apenas texto informativo)
   // Vídeo padrão dos chalés (aparece nos detalhes de todos eles). Deixe vazio para ocultar.
   videoChales: "assets/chales.mp4?v=1",
   videoPoster: "assets/chales-poster.jpg?v=1",
