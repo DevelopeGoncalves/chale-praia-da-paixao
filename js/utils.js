@@ -138,6 +138,9 @@ const P = {
   geladeira: '<path d="M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM5 10h14M15 7v6"/>',
   ventilador: '<path d="M10.8 16.4a6.1 6.1 0 0 1-8.6-7l5.4 1.4a6.1 6.1 0 0 1 7-8.6l-1.4 5.4a6.1 6.1 0 0 1 8.6 7l-5.4-1.4a6.1 6.1 0 0 1-7 8.6l1.4-5.4z"/><path d="M12 12h.01"/>',
   pet: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.8 1C6.5 17.5 4.5 16.8 4.5 16.8A3.5 3.5 0 0 1 5.5 10z"/>',
+  travesseiro: '<path d="M4 8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/><path d="M4 8c2 1 3 1 3 3s-1 3-3 5M20 8c-2 1-3 1-3 3s1 3 3 5"/>',
+  toalha: '<path d="M3 4h18"/><path d="M6 4v13a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4"/><path d="M6 13h12M6 16h12"/>',
+  sabonete: '<rect x="3" y="10" width="14" height="10" rx="3"/><circle cx="19" cy="6" r="2"/><circle cx="14" cy="4" r="1.3"/><circle cx="9" cy="6" r="1"/>',
   acessivel: '<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1M5 8l3-3 5.5 3-2.4 3.5M4.2 14.5a5 5 0 0 0 6.9 6M13.8 17.5a5 5 0 0 0-6.9-6"/>',
 };
 
@@ -146,7 +149,7 @@ export const CHALE_ICONS = [
   ["wifi", "Wi-Fi"], ["ar", "Ar-condicionado"], ["tv", "TV"], ["cafe", "Café da manhã"], ["estacionamento", "Estacionamento"],
   ["jardim", "Jardim / vista"], ["wave", "Mar / praia"], ["sun", "Sol / varanda"], ["leaf", "Natureza"], ["area", "Tamanho (m²)"],
   ["porta", "Quarto"], ["users", "Pessoas"], ["bed", "Cama"], ["banheiro", "Banheiro"], ["cozinha", "Cozinha"],
-  ["geladeira", "Frigobar / geladeira"], ["ventilador", "Ventilador"], ["pet", "Pets"], ["acessivel", "Acessibilidade"],
+  ["geladeira", "Frigobar / geladeira"], ["travesseiro", "Travesseiro"], ["toalha", "Toalha"], ["sabonete", "Sabonete"], ["ventilador", "Ventilador"], ["pet", "Pets"], ["acessivel", "Acessibilidade"],
   ["shield", "Segurança"], ["star", "Destaque"], ["home", "Casa"], ["check", "Outros (✔)"],
 ];
 
@@ -154,6 +157,7 @@ export const CHALE_ICONS = [
 export function guessIcon(texto = "") {
   const t = String(texto).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const regras = [
+    [/travesseiro|fronha/, "travesseiro"], [/toalha/, "toalha"], [/sabonete|shampoo|sabao/, "sabonete"], [/roupa de cama|len[cç]ol|edredom|cobertor/, "bed"],
     [/wi-?fi|internet/, "wifi"], [/ar.?cond|climatiz|split/, "ar"], [/\btv\b|televis|smart/, "tv"], [/cafe|desjejum|breakfast/, "cafe"],
     [/estacion|garagem|vaga/, "estacionamento"], [/frigobar|geladeira|refrigerador/, "geladeira"], [/ventilador/, "ventilador"],
     [/banheiro|chuveiro|toalha|sabonete|papel higi|box/, "banheiro"], [/cozinha|fogao|micro-?ondas|utensil|panela|churrasq/, "cozinha"],

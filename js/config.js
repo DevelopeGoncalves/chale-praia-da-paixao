@@ -22,6 +22,20 @@ export const firebaseConfig = {
 // (o mesmo e-mail está em firestore.rules — se trocar aqui, troque lá também)
 export const MASTER_EMAIL = "alexgoncalves_21@hotmail.com";
 
+// Lista padrão de destaques (com ícone) dos chalés. Aparece pré-preenchida ao criar um chalé novo e no botão
+// "Carregar lista padrão" do painel (Chalés → Editar). Os ícones são os ids de CHALE_ICONS em js/utils.js.
+export const DESTAQUES_PADRAO = [
+  { icone: "geladeira", texto: "1 Frigobar" },
+  { icone: "ar", texto: "1 Ar-condicionado" },
+  { icone: "banheiro", texto: "1 Banheiro com box" },
+  { icone: "bed", texto: "Roupa de cama completa" },
+  { icone: "travesseiro", texto: "Travesseiro" },
+  { icone: "toalha", texto: "Toalha de banho" },
+  { icone: "sabonete", texto: "Sabonete" },
+  { icone: "tv", texto: "Televisão Smart" },
+  { icone: "wifi", texto: "Wi-Fi" },
+];
+
 export const SITE = {
   nome: "Pousada Encanto do Sol",
   // WhatsApp com DDI + DDD + número, só dígitos. Ex.: 5573999999999

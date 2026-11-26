@@ -1,4 +1,4 @@
-import { SITE } from "./config.js";
+import { DESTAQUES_PADRAO, SITE } from "./config.js";
 import * as DB from "./db.js";
 import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
 import { $, $$, CHALE_ICONS, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, precoNoite, priceBreakdown, seasonsOf, today, toast, waLink } from "./utils.js";
@@ -817,6 +817,7 @@ function openChaleForm(c = {}) {
       <div class="field"><label>Destaques com ícone <span class="hint">(aparecem no topo dos detalhes: ex. Wi-Fi grátis, 30 m², Café da manhã)</span></label>
         <div id="destEd" class="ed-list"></div>
         <button type="button" class="btn btn-ghost btn-sm" id="destAdd">${icon("plus", 15)} Adicionar destaque</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="destPadrao">Carregar lista padrão</button>
       </div>
       <div class="field"><label>Comodidades por categoria <span class="hint">(ex.: Banheiro, Entretenimento, Cozinha)</span></label>
         <div id="catEd" class="ed-list"></div>
@@ -841,7 +842,8 @@ function openChaleForm(c = {}) {
   const original = [...(c.fotos || [])];
 
   // destaques com ícone e comodidades por categoria
-  const dest = (c.destaques || []).map((d) => ({ ...d }));
+  // chalé novo já vem com a lista padrão (config.js); chalé existente mantém o que tem
+  const dest = (c.id ? c.destaques || [] : DESTAQUES_PADRAO).map((d) => ({ ...d }));
   const cats = (c.categorias || []).map((k) => ({ icone: k.icone || "", titulo: k.titulo || "", itens: [...(k.itens || [])] }));
   const iconSel = (attr, val) => `<select ${attr} aria-label="Ícone"><option value="">Ícone automático</option>${CHALE_ICONS.map(([id, nome]) => `<option value="${id}" ${val === id ? "selected" : ""}>${nome}</option>`).join("")}</select>`;
   const drawDest = () => {
@@ -857,6 +859,11 @@ function openChaleForm(c = {}) {
   drawDest();
   drawCats();
   $("#destAdd").addEventListener("click", () => { if (dest.length < 30) { dest.push({ icone: "", texto: "" }); drawDest(); } });
+  $("#destPadrao").addEventListener("click", () => {
+    if (dest.length && !confirm("Substituir os destaques atuais pela lista padrão?")) return;
+    dest.splice(0, dest.length, ...DESTAQUES_PADRAO.map((d) => ({ ...d })));
+    drawDest();
+  });
   $("#catAdd").addEventListener("click", () => { if (cats.length < 12) { cats.push({ icone: "", titulo: "", itens: [] }); drawCats(); } });
   $("#destEd").addEventListener("input", (e) => { if (e.target.dataset.dt != null) dest[Number(e.target.dataset.dt)].texto = e.target.value; });
   $("#destEd").addEventListener("change", (e) => { if (e.target.dataset.di != null) dest[Number(e.target.dataset.di)].icone = e.target.value; });
