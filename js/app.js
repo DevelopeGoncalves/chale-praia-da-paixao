@@ -1,5 +1,6 @@
 import { SITE } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
+import { guestSummary, mountGuests } from "./guests.js";
 import { createReserva, hydrateFotos, isDemo, listChales, listOcupacao } from "./db.js";
 import { $, $$, addDays, brl, busyNights, dateBR, esc, icon, maskPhone, nightsBetween, today, waLink } from "./utils.js";
 
@@ -196,9 +197,8 @@ function chooseChale(id, scroll = false) {
   if (changed) {
     cal.setBusy(busyNights(state.ocup, id));
     cal.clear(false);
-    $("#fHosp").innerHTML = Array.from({ length: c.capacidade }, (_, i) => `<option value="${i + 1}">${i + 1} ${i ? "pessoas" : "pessoa"}</option>`).join("");
-    $("#fHosp").value = String(Math.min(2, c.capacidade));
   }
+  guests.setMax(c.capacidade);
   updateSummary();
   if (scroll) $("#reservar").scrollIntoView({ behavior: "smooth" });
 }
@@ -217,6 +217,9 @@ function updateSummary() {
     line("Diária", c ? brl(c.preco) : "—") +
     `<div class="ln tot"><span>Total</span><b>${c && n ? brl(n * c.preco) : "—"}</b></div>`;
 }
+
+// ---------- hóspedes (adultos, crianças com idade, pets) ----------
+const guests = mountGuests($("#guests"), { max: 2, adults: 2, showPets: SITE.aceitaPets !== false });
 
 // ---------- envio ----------
 $("#fTel").addEventListener("input", (e) => (e.target.value = maskPhone(e.target.value)));
@@ -259,11 +262,14 @@ $("#form").addEventListener("submit", async (e) => {
   if (tel.replace(/\D/g, "").length < 10) return err("Informe um WhatsApp válido com DDD.");
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err("E-mail inválido (ou deixe em branco).");
 
+  const g = guests.get();
+  if (!g.completo) return err("Informe a idade de cada criança.");
+
   const btn = $("#submitBtn");
   btn.disabled = true;
   btn.textContent = "Enviando…";
   const dados = {
-    chaleId: c.id, chaleNome: c.nome, checkIn, checkOut, noites, hospedes: Number($("#fHosp").value),
+    chaleId: c.id, chaleNome: c.nome, checkIn, checkOut, noites, hospedes: g.hospedes, adultos: g.adultos, criancas: g.criancas, pets: g.pets,
     nome, telefone: tel, email, obs: $("#fObs").value.trim(), total: noites * c.preco,
   };
   try {
@@ -288,7 +294,7 @@ $("#form").addEventListener("submit", async (e) => {
 });
 
 function showSuccess(d) {
-  const msg = `Olá! Acabei de fazer uma pré-reserva pelo site:\n\n🏠 ${d.chaleNome}\n📅 ${dateBR(d.checkIn)} a ${dateBR(d.checkOut)} (${d.noites} noite${d.noites > 1 ? "s" : ""})\n👥 ${d.hospedes} hóspede(s)\n💰 Total: ${brl(d.total)}\n👤 ${d.nome}\n\nPode confirmar para mim?`;
+  const msg = `Olá! Acabei de fazer uma pré-reserva pelo site:\n\n🏠 ${d.chaleNome}\n📅 ${dateBR(d.checkIn)} a ${dateBR(d.checkOut)} (${d.noites} noite${d.noites > 1 ? "s" : ""})\n👥 ${guestSummary(d)}\n💰 Total: ${brl(d.total)}\n👤 ${d.nome}\n\nPode confirmar para mim?`;
   $("#formView").hidden = true;
   const ok = $("#okView");
   ok.hidden = false;
@@ -300,7 +306,7 @@ function showSuccess(d) {
       <div class="resumo">
         <div class="ln"><span>Chalé</span><span>${esc(d.chaleNome)}</span></div>
         <div class="ln"><span>Período</span><span>${dateBR(d.checkIn)} → ${dateBR(d.checkOut)}</span></div>
-        <div class="ln"><span>Hóspedes</span><span>${d.hospedes}</span></div>
+        <div class="ln"><span>Hóspedes</span><span>${esc(guestSummary(d))}</span></div>
         <div class="ln tot"><span>Total</span><b>${brl(d.total)}</b></div>
       </div>
       <a class="btn btn-palm" style="width:100%;margin-bottom:10px" target="_blank" rel="noopener" href="${waLink(SITE.whatsapp, msg)}">${icon("chat")} Confirmar pelo WhatsApp</a>

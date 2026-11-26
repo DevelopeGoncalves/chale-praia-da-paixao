@@ -214,6 +214,7 @@ export async function createReserva(r) {
   }
   const data = {
     chaleId: r.chaleId, chaleNome: r.chaleNome, checkIn: r.checkIn, checkOut: r.checkOut, noites: r.noites, hospedes: r.hospedes,
+    adultos: r.adultos ?? r.hospedes, criancas: r.criancas || [], pets: !!r.pets,
     nome: r.nome, telefone: r.telefone, email: r.email || "", obs: r.obs || "", total: r.total, status: "pendente", origem: "site",
   };
   if (isDemo) {
@@ -261,6 +262,7 @@ export function subscribeReservas(cb, onError = console.error) {
 export async function adminCreateReserva(r) {
   const data = {
     chaleId: r.chaleId, chaleNome: r.chaleNome, checkIn: r.checkIn, checkOut: r.checkOut, noites: r.noites, hospedes: r.hospedes || 0,
+    adultos: r.adultos ?? r.hospedes ?? 0, criancas: r.criancas || [], pets: !!r.pets,
     nome: r.nome || "", telefone: r.telefone || "", email: r.email || "", obs: r.obs || "", total: r.total || 0, status: r.status, origem: "admin",
   };
   if (isDemo) {

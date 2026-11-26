@@ -39,7 +39,7 @@ async function T(nome, quem, esperado, fn) {
   } catch (e) { bad++; console.log(`  ✘ ${nome}  -> ${e.message.split("\n")[0]}`); }
 }
 const pre = (over = {}, ocupOver = {}, id = "t" + ++n) => (db) => {
-  const r = { chaleId: "c1", chaleNome: "Chalé 1", checkIn: day(10), checkOut: day(12), noites: 2, hospedes: 2, nome: "Fulano de Tal", telefone: "(73) 99999-0000", email: "", obs: "", total: 1000, status: "pendente", origem: "site", ...over };
+  const r = { chaleId: "c1", chaleNome: "Chalé 1", checkIn: day(10), checkOut: day(12), noites: 2, hospedes: 2, adultos: 2, criancas: [], pets: false, nome: "Fulano de Tal", telefone: "(73) 99999-0000", email: "", obs: "", total: 1000, status: "pendente", origem: "site", ...over };
   const b = writeBatch(db);
   b.set(doc(db, "reservas", id), { ...r, criadoEm: serverTimestamp() });
   b.set(doc(db, "ocupacao", id), { chaleId: r.chaleId, checkIn: r.checkIn, checkOut: r.checkOut, status: "pendente", ...ocupOver });
@@ -58,10 +58,20 @@ await T("NÃO cria chalé", "visitante", false, (db) => setDoc(doc(db, "chales/h
 await T("NÃO apaga chalé", "visitante", false, (db) => deleteDoc(doc(db, "chales/c1")));
 await T("faz pré-reserva válida", "visitante", true, pre());
 await T("NÃO bloqueia datas sem reserva (só ocupação)", "visitante", false, (db) => setDoc(doc(db, "ocupacao/fake"), { chaleId: "c1", checkIn: day(20), checkOut: day(25), status: "pendente" }));
-await T("NÃO cria reserva sem a ocupação junto", "visitante", false, (db) => setDoc(doc(db, "reservas/sozinha"), { chaleId: "c1", chaleNome: "Chalé 1", checkIn: day(10), checkOut: day(12), noites: 2, hospedes: 2, nome: "Fulano", telefone: "73999990000", email: "", obs: "", total: 1000, status: "pendente", origem: "site", criadoEm: serverTimestamp() }));
+await T("NÃO cria reserva sem a ocupação junto", "visitante", false, (db) => setDoc(doc(db, "reservas/sozinha"), { chaleId: "c1", chaleNome: "Chalé 1", checkIn: day(10), checkOut: day(12), noites: 2, hospedes: 2, adultos: 2, criancas: [], pets: false, nome: "Fulano", telefone: "73999990000", email: "", obs: "", total: 1000, status: "pendente", origem: "site", criadoEm: serverTimestamp() }));
 await T("NÃO frauda valor (total R$ 0)", "visitante", false, pre({ total: 0 }));
 await T("NÃO frauda nome do chalé", "visitante", false, pre({ chaleNome: "Outro" }));
 await T("NÃO passa da capacidade", "visitante", false, pre({ hospedes: 9 }));
+await T("NÃO passa da capacidade (adultos + crianças)", "visitante", false, pre({ hospedes: 6, adultos: 4, criancas: [3, 5] }));
+await T("família com crianças (2 adultos + 2 crianças de 3 e 10 anos + pet)", "visitante", true, pre({ hospedes: 4, adultos: 2, criancas: [3, 10], pets: true }));
+await T("aceita criança de 0 anos (bebê)", "visitante", true, pre({ hospedes: 3, adultos: 2, criancas: [0] }));
+await T("NÃO aceita criança de 18 anos (isso é adulto)", "visitante", false, pre({ hospedes: 3, adultos: 2, criancas: [18] }));
+await T("NÃO aceita idade negativa", "visitante", false, pre({ hospedes: 3, adultos: 2, criancas: [-1] }));
+await T("NÃO aceita idade em texto", "visitante", false, pre({ hospedes: 3, adultos: 2, criancas: ["5"] }));
+await T("NÃO aceita total de hóspedes diferente da soma", "visitante", false, pre({ hospedes: 2, adultos: 2, criancas: [4] }));
+await T("NÃO aceita zero adultos", "visitante", false, pre({ hospedes: 1, adultos: 0, criancas: [5] }));
+await T("NÃO aceita pets que não seja sim/não", "visitante", false, pre({ pets: "sim" }));
+await T("NÃO aceita reserva sem a composição dos hóspedes", "visitante", false, (db) => { const b = writeBatch(db); b.set(doc(db, "reservas/semcomp"), { chaleId: "c1", chaleNome: "Chalé 1", checkIn: day(10), checkOut: day(12), noites: 2, hospedes: 2, nome: "Fulano", telefone: "73999990000", email: "", obs: "", total: 1000, status: "pendente", origem: "site", criadoEm: serverTimestamp() }); b.set(doc(db, "ocupacao/semcomp"), { chaleId: "c1", checkIn: day(10), checkOut: day(12), status: "pendente" }); return b.commit(); });
 await T("NÃO reserva no passado", "visitante", false, pre({ checkIn: day(-10), checkOut: day(-8) }));
 await T("NÃO reserva a mais de 2 anos", "visitante", false, pre({ checkIn: day(900), checkOut: day(902) }));
 await T("NÃO mente o nº de noites", "visitante", false, pre({ noites: 1, total: 500 }));
@@ -74,7 +84,7 @@ await T("NÃO usa data inválida", "visitante", false, pre({ checkIn: "2026-13-4
 await T("NÃO grava telefone com código", "visitante", false, pre({ telefone: "<script>alert(1)</script>" }));
 await T("NÃO grava e-mail inválido", "visitante", false, pre({ email: "naoeemail" }));
 await T("NÃO marca no calendário datas diferentes da reserva", "visitante", false, pre({}, { checkOut: day(30) }));
-await T("aceita diária quebrada (R$ 380,50 × 2)", "visitante", true, pre({ chaleId: "c3", chaleNome: "Chalé Quebrado", hospedes: 1, total: 761 }));
+await T("aceita diária quebrada (R$ 380,50 × 2)", "visitante", true, pre({ chaleId: "c3", chaleNome: "Chalé Quebrado", hospedes: 1, adultos: 1, total: 761 }));
 await T("NÃO altera ocupação existente", "visitante", false, (db) => updateDoc(doc(db, "ocupacao/r1"), { status: "confirmada" }));
 await T("NÃO apaga ocupação", "visitante", false, (db) => deleteDoc(doc(db, "ocupacao/r1")));
 await T("NÃO altera reserva", "visitante", false, (db) => updateDoc(doc(db, "reservas/r1"), { status: "confirmada" }));

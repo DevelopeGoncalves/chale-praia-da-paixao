@@ -108,8 +108,8 @@ service cloud.firestore {
     // Reservas (dados pessoais do hóspede): o público só CRIA pré-reserva; só o admin lê/altera.
     match /reservas/{id} {
       allow create: if request.resource.data.keys().hasOnly([
-            'chaleId', 'chaleNome', 'checkIn', 'checkOut', 'noites', 'hospedes', 'nome',
-            'telefone', 'email', 'obs', 'total', 'status', 'origem', 'criadoEm'])
+            'chaleId', 'chaleNome', 'checkIn', 'checkOut', 'noites', 'hospedes', 'adultos', 'criancas', 'pets',
+            'nome', 'telefone', 'email', 'obs', 'total', 'status', 'origem', 'criadoEm'])
         && request.resource.data.status == 'pendente'
         && request.resource.data.origem == 'site'
         && request.resource.data.criadoEm == request.time
@@ -119,6 +119,12 @@ service cloud.firestore {
         && (request.resource.data.email == '' || request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'))
         && request.resource.data.obs is string && request.resource.data.obs.size() <= 500
         && request.resource.data.hospedes is int && request.resource.data.hospedes >= 1
+        // composição dos hóspedes: adultos + crianças (idade 0 a 17 de cada uma) + pets
+        && request.resource.data.adultos is int && request.resource.data.adultos >= 1 && request.resource.data.adultos <= 20
+        && request.resource.data.criancas is list && request.resource.data.criancas.size() <= 10
+        && request.resource.data.criancas.hasOnly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+        && request.resource.data.pets is bool
+        && request.resource.data.hospedes == request.resource.data.adultos + request.resource.data.criancas.size()
         && periodoOk(request.resource.data)
         && chaleOk(request.resource.data)
         // a ocupação (datas no calendário) é gravada junto, com os mesmos dados

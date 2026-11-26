@@ -218,6 +218,27 @@ section { padding: 84px 0; }
 .field input, .field select, .field textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line); background: #fff; outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--manga-d); box-shadow: 0 0 0 4px rgba(250, 167, 22, 0.25); }
 .field textarea { resize: vertical; min-height: 80px; }
+/* seletor de hóspedes (adultos, crianças, pets) */
+.guests { display: grid; gap: 12px; padding: 14px; border: 2px solid var(--line); border-radius: 14px; background: #fff; }
+.g-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.g-row b { font-weight: 800; }
+.g-row small { display: block; color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+.stepper { display: inline-flex; align-items: center; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+.stepper button { width: 42px; height: 40px; border: 0; background: none; font-size: 1.4rem; line-height: 1; cursor: pointer; color: var(--mar); font-weight: 700; }
+.stepper button:hover:not(:disabled) { background: var(--areia-2); }
+.stepper button:disabled { color: #cfc4b8; cursor: not-allowed; }
+.stepper span { min-width: 38px; text-align: center; font-weight: 800; }
+.ages { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ages label { display: grid; gap: 4px; font-weight: 700; font-size: 0.8rem; }
+.ages select { padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font: inherit; }
+.g-note { font-size: 0.82rem; color: var(--muted); }
+.switch { cursor: pointer; position: relative; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch i { flex: none; width: 50px; height: 28px; border-radius: 999px; background: #b9aea2; position: relative; transition: background 0.15s; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.15s; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+.switch input:checked + i { background: var(--palmeira); }
+.switch input:checked + i::after { transform: translateX(22px); }
+.switch input:focus-visible + i { outline: 3px solid var(--manga); outline-offset: 2px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hint { font-size: 0.8rem; color: var(--muted); }
 
@@ -307,6 +328,7 @@ footer .credito a { font-weight: 800; text-decoration: none; border-bottom: 1px 
   .cal-second { display: none; }
   .cal-months { grid-template-columns: 1fr; }
   .row2 { grid-template-columns: 1fr; }
+  .ages { grid-template-columns: 1fr; }
   .panel { padding: 20px 16px; }
   .brand span { font-size: 1.15rem; }
 }

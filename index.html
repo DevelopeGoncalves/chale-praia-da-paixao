@@ -133,10 +133,8 @@
               <!-- campo isca para robôs: pessoas não veem nem preenchem -->
               <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"><label for="fSite">Não preencha</label><input id="fSite" name="site" tabindex="-1" autocomplete="off" /></div>
               <div class="field"><label for="fNome">Nome completo</label><input id="fNome" name="nome" autocomplete="name" required maxlength="100" /></div>
-              <div class="row2">
-                <div class="field"><label for="fTel">WhatsApp</label><input id="fTel" name="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" required /></div>
-                <div class="field"><label for="fHosp">Hóspedes</label><select id="fHosp" name="hosp"></select></div>
-              </div>
+              <div class="field"><label for="fTel">WhatsApp</label><input id="fTel" name="tel" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000" required /></div>
+              <div class="field"><label>Hóspedes</label><div id="guests"></div></div>
               <div class="field"><label for="fEmail">E-mail <span class="hint">(opcional)</span></label><input id="fEmail" name="email" type="email" autocomplete="email" maxlength="120" /></div>
               <div class="field"><label for="fObs">Observações <span class="hint">(opcional)</span></label><textarea id="fObs" name="obs" maxlength="500" placeholder="Horário previsto de chegada, pet, pedidos especiais…"></textarea></div>
               <button class="btn btn-sun" style="width:100%" id="submitBtn" type="submit">Enviar pré-reserva</button>

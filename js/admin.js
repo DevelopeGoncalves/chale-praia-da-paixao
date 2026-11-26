@@ -1,5 +1,6 @@
 import { SITE } from "./config.js";
 import * as DB from "./db.js";
+import { guestSummary, mountGuests } from "./guests.js";
 import { $, $$, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, today, toast, waLink } from "./utils.js";
 
 const S = {
@@ -221,7 +222,7 @@ function renderPainel() {
     <div class="stats">
       ${stat("Aguardando confirmação", pend.length, "pré-reservas pendentes", "var(--coco)", 'data-act="goto-pend"')}
       ${stat("Chegadas em 7 dias", chegadas.length, "reservas confirmadas", "var(--mar)")}
-      ${stat("Hospedados hoje", hospedados.length, "chalés ocupados agora", "var(--palmeira)")}
+      ${stat("Hospedados hoje", hospedados.length, `chalés ocupados · ${hospedados.reduce((s, r) => s + (r.hospedes || 0), 0)} hóspedes`, "var(--palmeira)")}
       ${stat("Receita do mês", brl(receita), "confirmadas com entrada no mês", "var(--telha)")}
     </div>
     <div class="grid2">
@@ -269,7 +270,7 @@ function resCard(r) {
   const id = esc(r.id);
   const btn = (act, ic, title, cls = "") => `<button class="ib ${cls}" title="${title}" data-act="${act}" data-id="${id}">${icon(ic, 17)}</button>`;
   return `<article class="res s-${esc(r.status)}">
-    <div><b>${esc(r.nome || "—")}</b><small>${esc(r.telefone || "")}${r.hospedes ? ` · ${r.hospedes} hósp.` : ""}</small></div>
+    <div><b>${esc(r.nome || "—")}</b><small>${esc(r.telefone || "")}</small><small>${esc(guestSummary(r))}</small></div>
     <div><b>${esc(r.chaleNome)}</b><small>${dateBR(r.checkIn)} → ${dateBR(r.checkOut)} · ${r.noites} noite${r.noites > 1 ? "s" : ""}</small></div>
     <div><b>${r.status === "bloqueio" ? "—" : brl(r.total)}</b><span class="st st-${esc(r.status)}">${STATUS[r.status] || esc(r.status)}</span></div>
     <div class="acts">
@@ -529,7 +530,7 @@ function openDetail(r) {
     <span class="st st-${esc(r.status)}">${STATUS[r.status] || esc(r.status)}</span>
     <dl class="kv">
       ${row("Chalé", esc(r.chaleNome))}${row("Entrada", dateBR(r.checkIn))}${row("Saída", dateBR(r.checkOut))}${row("Noites", r.noites)}
-      ${row("Hóspedes", r.hospedes || "")}${row("Total", r.status === "bloqueio" ? "" : brl(r.total))}
+      ${row("Hóspedes", r.hospedes || "")}${row("Composição", esc(guestSummary(r)))}${row("Total", r.status === "bloqueio" ? "" : brl(r.total))}
       ${row("Telefone", esc(r.telefone))}${row("E-mail", esc(r.email))}${row("Observações", esc(r.obs))}
       ${row("Origem", r.origem === "admin" ? "Lançada no painel" : "Site")}${row("Criada em", esc(criada))}
     </dl>
@@ -564,8 +565,8 @@ function openNewRes({ chaleId, checkIn } = {}) {
         <div class="field"><label>Nome do hóspede</label><input name="nome" maxlength="100" /></div>
         <div class="mod-grid">
           <div class="field"><label>Telefone</label><input name="tel" inputmode="tel" /></div>
-          <div class="field"><label>Hóspedes</label><input type="number" name="hosp" min="1" value="2" /></div>
         </div>
+        <div class="field"><label>Hóspedes</label><div id="nrGuests"></div></div>
         <div class="field"><label>Valor total (R$)</label><input type="number" name="total" min="0" step="0.01" /><span class="hint" id="nrHint"></span></div>
       </div>
       <div class="field"><label>Observações</label><textarea name="obs" maxlength="500"></textarea></div>
@@ -575,10 +576,16 @@ function openNewRes({ chaleId, checkIn } = {}) {
   );
   const f = $("#nrForm");
   let totalManual = false;
+  let chaleAtual = null;
+  const guests = mountGuests($("#nrGuests"), { max: chaleById(cid)?.capacidade || 2, adults: 2 });
   const upd = () => {
     const tipo = f.tipo.value;
     $("#nrGuest").hidden = tipo === "bloqueio";
     const c = chaleById(f.chale.value);
+    if (c && c.id !== chaleAtual) {
+      if (chaleAtual !== null) guests.setMax(c.capacidade); // só ao trocar de chalé (não perde o foco ao digitar)
+      chaleAtual = c.id;
+    }
     const n = f.in.value && f.out.value ? nightsBetween(f.in.value, f.out.value) : 0;
     if (!totalManual && c && n > 0) f.total.value = (n * c.preco).toFixed(2);
     $("#nrHint").textContent = n > 0 ? `${n} noite(s) × ${brl(c?.preco)} = ${brl(n * (c?.preco || 0))}` : "";
@@ -598,13 +605,16 @@ function openNewRes({ chaleId, checkIn } = {}) {
     const n = nightsBetween(f.in.value, f.out.value);
     if (!f.in.value || !f.out.value || n < 1) return err("Informe entrada e saída (mínimo 1 noite).");
     if (tipo !== "bloqueio" && f.nome.value.trim().length < 2) return err("Informe o nome do hóspede.");
+    const g = guests.get();
+    if (tipo !== "bloqueio" && !g.completo) return err("Informe a idade de cada criança.");
     const conflict = findConflict(S.reservas, c.id, f.in.value, f.out.value);
     if (conflict) return err(`Período já ocupado por "${conflict.nome || "Bloqueio"}" (${dateBR(conflict.checkIn)} → ${dateBR(conflict.checkOut)}).`);
     try {
       await DB.adminCreateReserva({
         chaleId: c.id, chaleNome: c.nome, checkIn: f.in.value, checkOut: f.out.value, noites: n, status: tipo,
         nome: tipo === "bloqueio" ? f.nome.value.trim() || "Bloqueio" : f.nome.value.trim(),
-        telefone: f.tel?.value.trim() || "", hospedes: Number(f.hosp?.value) || 0,
+        telefone: f.tel?.value.trim() || "",
+        ...(tipo === "bloqueio" ? { hospedes: 0, adultos: 0, criancas: [], pets: false } : { hospedes: g.hospedes, adultos: g.adultos, criancas: g.criancas, pets: g.pets }),
         total: tipo === "bloqueio" ? 0 : Number(f.total.value) || 0, obs: f.obs.value.trim(),
       });
       toast("Salvo!");

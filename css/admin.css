@@ -57,7 +57,7 @@ code { background: var(--areia-2); padding: 1px 6px; border-radius: 6px; }
 .res { background: var(--papel); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 18px; display: grid; grid-template-columns: 1.4fr 1.2fr 1fr auto; gap: 14px; align-items: center; border-left: 6px solid var(--c, var(--manga)); }
 .res.s-confirmada { --c: var(--palmeira); } .res.s-pendente { --c: var(--manga); } .res.s-cancelada { --c: var(--hibisco); opacity: 0.7; } .res.s-bloqueio { --c: #8a7a6e; }
 .res b { display: block; }
-.res small { color: var(--muted); font-weight: 600; }
+.res small { display: block; color: var(--muted); font-weight: 600; }
 .res .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .ib { width: 36px; height: 36px; border-radius: 50%; border: 0; display: inline-grid; place-items: center; cursor: pointer; background: var(--areia-2); text-decoration: none; color: var(--brasa); }
 .ib:hover { background: var(--manga); }
