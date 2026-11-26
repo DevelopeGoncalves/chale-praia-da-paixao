@@ -39,8 +39,8 @@ export const DESTAQUES_PADRAO = [
 export const SITE = {
   nome: "Pousada Encanto do Sol",
   // WhatsApp com DDI + DDD + número, só dígitos. Ex.: 5573999999999
-  whatsapp: "5500000000000",
-  email: "contato@seudominio.com.br",
+  whatsapp: "5527999081774",
+  email: "encantadosolp@gmail.com",
   instagram: "", // ex.: "chalespraiadapaixao" (sem @). Deixe vazio para ocultar
   endereco: "Praia da Paixão", // acrescente rua e número quando quiser (ex.: "Rua das Palmeiras, 100 — Praia da Paixão")
   // Localização exata da pousada (o mapa e o botão "Como chegar" usam estas coordenadas)
