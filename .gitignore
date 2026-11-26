@@ -11,3 +11,4 @@ firebase-admin.json
 backup-firebase/
 dist/
 supabase/.temp/
+.vite/
