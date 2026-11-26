@@ -58,7 +58,7 @@ O que já está protegido:
 - **Site**: cabeçalhos de segurança (CSP, HSTS, anti-iframe) no `netlify.toml`; arquivos internos (README, regras, testes) não são publicados; campo isca + limite de envios contra robôs simples; todo texto digitado é escapado (sem injeção de código).
 - **Painel**: senha forte (8+ com letras e números) para novos admins, "Minha senha" para trocar a própria, saída automática após 2 h sem uso.
 
-Testes automáticos das regras (82 casos, incluindo tentativas de ataque):
+Testes automáticos das regras (88 casos, incluindo tentativas de ataque):
 ```
 cd tests && npm install && npm test
 ```
@@ -67,3 +67,8 @@ cd tests && npm install && npm test
 1. **Firebase → Authentication → Settings → Password policy**: exigir 8+ caracteres com letras e números.
 2. **App Check (contra robôs/scripts)**: crie uma chave reCAPTCHA v3 em https://www.google.com/recaptcha/admin com o domínio do site, cole a "chave do site" em `SITE.appCheckSiteKey` (`js/config.js`), publique, registre o app em **Firebase → App Check** com a "chave secreta" e, depois de ver as requisições como "verificadas", clique em **Aplicar (Enforce)** no Firestore.
 3. **Plano Blaze com alerta de orçamento**: no plano grátis o Firestore para de responder ao passar de 50 mil leituras/dia (o site ficaria sem chalés). Com tráfego pago, ative o Blaze e crie um alerta de orçamento baixo (Google Cloud → Faturamento → Orçamentos).
+
+## Preços e temporadas
+- Cada chalé tem a **diária padrão** (aba Chalés) e pode ter **temporadas** (aba **Preços**): período + valor por noite. A noite que cai na temporada usa o valor dela; as outras usam a padrão. O total é somado noite a noite.
+- A aba Preços aplica a diária padrão a todos os chalés de uma vez e cria/edita/exclui temporadas para todos ou só alguns chalés (sem sobreposição no mesmo chalé).
+- O Firestore confere o total da pré-reserva dentro da faixa (noites × menor diária) a (noites × maior diária) de cada chalé (`precoMin`/`precoMax`, gravados pelo painel). O painel recalcula o valor exato e marca com ⚠ as pré-reservas pendentes cujo total não bate com a tabela.

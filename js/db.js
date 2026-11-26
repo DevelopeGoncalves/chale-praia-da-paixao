@@ -98,7 +98,12 @@ export async function listChales({ onlyActive = false } = {}) {
 }
 
 export async function saveChale(c) {
+  const temporadas = (Array.isArray(c.temporadas) ? c.temporadas : [])
+    .filter((t) => t && t.inicio && t.fim && Number(t.preco) > 0)
+    .map((t) => ({ id: String(t.id), nome: String(t.nome || ""), inicio: t.inicio, fim: t.fim, preco: Number(t.preco) }));
+  const faixa = [Number(c.preco) || 0, ...temporadas.map((t) => t.preco)];
   const data = {
+    temporadas, precoMin: Math.min(...faixa), precoMax: Math.max(...faixa), // as regras do Firestore usam a faixa para conferir o total
     nome: c.nome, descricao: c.descricao || "", capacidade: Number(c.capacidade) || 2, quartos: Number(c.quartos) || 1,
     maxCriancas: Math.max(0, Math.min(Number.isFinite(Number(c.maxCriancas)) && String(c.maxCriancas) !== "" ? Math.floor(Number(c.maxCriancas)) : (Number(c.capacidade) || 2) - 1, (Number(c.capacidade) || 2) - 1)),
     preco: Number(c.preco) || 0, fotos: c.fotos || [], comodidades: c.comodidades || [], ativo: c.ativo !== false, ordem: Number(c.ordem) || 99,

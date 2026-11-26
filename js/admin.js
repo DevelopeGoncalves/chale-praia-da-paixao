@@ -1,11 +1,12 @@
 import { SITE } from "./config.js";
 import * as DB from "./db.js";
 import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
-import { $, $$, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, today, toast, waLink } from "./utils.js";
+import { $, $$, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, precoNoite, priceBreakdown, seasonsOf, today, toast, waLink } from "./utils.js";
 
 const S = {
   user: null,
   usuarios: [],
+  editSeason: null,
   chales: [],
   reservas: [],
   tab: "painel",
@@ -159,7 +160,7 @@ async function start() {
 }
 
 function buildShell() {
-  const labels = { painel: ["grid", "Painel"], reservas: ["list", "Reservas"], calendario: ["calendar", "Calendário"], chales: ["home", "Chalés"], usuarios: ["lock", "Usuários"] };
+  const labels = { painel: ["grid", "Painel"], reservas: ["list", "Reservas"], calendario: ["calendar", "Calendário"], chales: ["home", "Chalés"], precos: ["star", "Preços"], usuarios: ["lock", "Usuários"] };
   $$("#tabs button").forEach((b) => (b.innerHTML = `${icon(labels[b.dataset.tab][0], 18)} ${labels[b.dataset.tab][1]} <span class="cnt" data-cnt="${b.dataset.tab}" hidden></span>`));
   $("#tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-tab]");
@@ -191,7 +192,7 @@ function buildShell() {
 function setTab(t) {
   S.tab = t;
   $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
-  ["painel", "reservas", "calendario", "chales", "usuarios"].forEach((x) => ($(`#tab-${x}`).hidden = x !== t));
+  ["painel", "reservas", "calendario", "chales", "precos", "usuarios"].forEach((x) => ($(`#tab-${x}`).hidden = x !== t));
   render();
 }
 
@@ -202,7 +203,7 @@ function render() {
   c.textContent = pend;
   document.title = (pend ? `(${pend}) ` : "") + "Painel · Pousada Encanto do Sol";
   $("#fChale").innerHTML = `<option value="">Todos os chalés</option>` + S.chales.map((c) => `<option value="${esc(c.id)}" ${S.filtro.chale === c.id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
-  ({ painel: renderPainel, reservas: renderReservas, calendario: renderCal, chales: renderChales, usuarios: renderUsuarios })[S.tab]();
+  ({ painel: renderPainel, reservas: renderReservas, calendario: renderCal, chales: renderChales, precos: renderPrecos, usuarios: renderUsuarios })[S.tab]();
 }
 
 // ======================================================= PAINEL
@@ -266,13 +267,21 @@ function waMsg(r) {
   return `${base} Recebemos sua pré-reserva:\n${dados}.\nPara confirmar, solicitamos um sinal de ${SITE.sinalPercent}% (${sinal}). Posso te passar os dados para o pagamento?`;
 }
 
+/** Valor pelas tabelas de preço atuais; só para pré-reservas do site ainda pendentes */
+function valorDivergente(r) {
+  const c = chaleById(r.chaleId);
+  if (!c || r.status !== "pendente" || r.origem !== "site") return null;
+  const calc = priceBreakdown(c, r.checkIn, r.checkOut).total;
+  return Math.abs(calc - Number(r.total || 0)) > 0.5 ? calc : null;
+}
+
 function resCard(r) {
   const id = esc(r.id);
   const btn = (act, ic, title, cls = "") => `<button class="ib ${cls}" title="${title}" data-act="${act}" data-id="${id}">${icon(ic, 17)}</button>`;
   return `<article class="res s-${esc(r.status)}">
     <div><b>${esc(r.nome || "—")}</b><small>${esc(r.telefone || "")}</small><small>${esc(guestSummary(r))}</small></div>
     <div><b>${esc(r.chaleNome)}</b><small>${dateBR(r.checkIn)} → ${dateBR(r.checkOut)} · ${r.noites} noite${r.noites > 1 ? "s" : ""}</small></div>
-    <div><b>${r.status === "bloqueio" ? "—" : brl(r.total)}</b><span class="st st-${esc(r.status)}">${STATUS[r.status] || esc(r.status)}</span></div>
+    <div><b>${r.status === "bloqueio" ? "—" : brl(r.total)}</b>${valorDivergente(r) !== null ? `<small class="warnline">⚠ pela tabela seria ${brl(valorDivergente(r))}</small>` : ""}<span class="st st-${esc(r.status)}">${STATUS[r.status] || esc(r.status)}</span></div>
     <div class="acts">
       ${btn("detail", "list", "Detalhes")}
       ${r.telefone && r.status !== "bloqueio" ? `<a class="ib wa" title="WhatsApp" target="_blank" rel="noopener" href="${waLink(r.telefone, waMsg(r))}">${icon("chat", 17)}</a>` : ""}
@@ -343,7 +352,7 @@ function renderChales() {
               (c) => `<div class="ch ${c.ativo === false ? "off" : ""}">
       <div class="pic" ${c.fotos?.[0] ? `data-foto="${esc(c.fotos[0])}"` : ""}></div>
       <div class="in"><h3>${esc(c.nome)}</h3>
-        <p class="muted">${c.capacidade} hóspedes (até ${kidsLimit(c)} criança${kidsLimit(c) === 1 ? "" : "s"}) · ${c.quartos} quarto(s) · <b>${brl(c.preco)}</b>/noite</p>
+        <p class="muted">${c.capacidade} hóspedes (até ${kidsLimit(c)} criança${kidsLimit(c) === 1 ? "" : "s"}) · ${c.quartos} quarto(s) · <b>${brl(c.preco)}</b>/noite${seasonsOf(c).length ? ` · ${seasonsOf(c).length} temporada(s)` : ""}</p>
         ${c.ativo === false ? `<span class="st st-cancelada">Oculto no site</span>` : `<span class="st st-confirmada">Visível no site</span>`}
         <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-ghost btn-sm" data-act="edit-chale" data-id="${esc(c.id)}">${icon("edit", 15)} Editar</button><button class="btn btn-sm" style="background:#ffd2cf;color:var(--hibisco)" data-act="del-chale" data-id="${esc(c.id)}">${icon("trash", 15)}</button></div>
       </div></div>`
@@ -458,6 +467,168 @@ async function usuarioAction(act, id) {
   await loadUsuarios();
 }
 
+// ======================================================= PREÇOS E TEMPORADAS
+const novaId = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/** Temporadas de todos os chalés, juntando a mesma temporada (mesmo id) */
+function temporadasAgrupadas() {
+  const m = new Map();
+  S.chales.forEach((c) =>
+    seasonsOf(c).forEach((t) => {
+      const g = m.get(t.id) || { ...t, chales: [] };
+      g.chales.push(c.id);
+      m.set(t.id, g);
+    })
+  );
+  return [...m.values()].sort((a, b) => a.inicio.localeCompare(b.inicio));
+}
+
+function renderPrecos() {
+  const box = $("#tab-precos");
+  if (!$("#pForm")) {
+    box.innerHTML = `
+      <div class="pg-head"><h2>Preços e temporadas</h2></div>
+      <div class="users-grid">
+        <div>
+          <div class="box" style="margin-bottom:18px">
+            <h3>Diária padrão</h3>
+            <p class="muted" style="margin-bottom:10px">Valor da noite fora de temporada.</p>
+            <div class="field"><label for="pPadrao">Valor por noite (R$)</label><input id="pPadrao" type="number" min="0" step="0.01" /></div>
+            <button class="btn btn-sun btn-sm" type="button" data-act="p-default">Aplicar a todos os chalés</button>
+          </div>
+          <div class="box">
+            <h3 id="pTitulo">Nova temporada</h3>
+            <p class="muted" style="margin-bottom:10px">Nas datas da temporada, a noite usa o valor da temporada em vez da diária padrão.</p>
+            <form id="pForm" novalidate>
+              <div id="pErr"></div>
+              <div class="field"><label for="pNome">Nome <span class="hint">(opcional)</span></label><input id="pNome" maxlength="60" placeholder="Ex.: Réveillon, Alta temporada" /></div>
+              <div class="mod-grid">
+                <div class="field"><label for="pDe">A partir de</label><input id="pDe" type="date" /></div>
+                <div class="field"><label for="pAte">Até <span class="hint">(inclusive)</span></label><input id="pAte" type="date" /></div>
+              </div>
+              <div class="field"><label for="pValor">Valor por noite na temporada (R$)</label><input id="pValor" type="number" min="1" step="0.01" /></div>
+              <div class="field"><label>Vale para</label><div id="pChales" class="checks"></div></div>
+              <button class="btn btn-sun" style="width:100%" id="pBtn" type="submit">Salvar temporada</button>
+              <button class="btn btn-ghost" style="width:100%;margin-top:8px" id="pCancel" type="button" data-act="p-cancel" hidden>Cancelar edição</button>
+            </form>
+          </div>
+        </div>
+        <div class="box"><h3>Temporadas cadastradas</h3><div id="pList"></div></div>
+      </div>`;
+    $("#pForm").addEventListener("submit", onSaveTemporada);
+  }
+  const key = S.chales.map((c) => c.id).join(",");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    $("#pChales").innerHTML = S.chales.map((c) => `<label><input type="checkbox" value="${esc(c.id)}" checked /> ${esc(c.nome)}</label>`).join("");
+  }
+  if (!$("#pPadrao").value && S.chales.length) $("#pPadrao").value = S.chales[0].preco;
+
+  const hoje = today();
+  const lista = temporadasAgrupadas();
+  $("#pList").innerHTML = lista.length
+    ? lista
+        .map((t) => {
+          const fim = t.fim < hoje;
+          const nomes = t.chales.length === S.chales.length ? "Todos os chalés" : t.chales.map((id) => chaleById(id)?.nome).filter(Boolean).join(", ");
+          return `<div class="mini ${fim ? "off" : ""}">
+        <div><b>${esc(t.nome || "Temporada")}</b>
+          <small>${dateBR(t.inicio)} a ${dateBR(t.fim)} · <b>${brl(t.preco)}</b> por noite</small>
+          <small>${esc(nomes)}</small>${fim ? `<span class="st st-cancelada" style="margin-top:4px">Encerrada</span>` : ""}</div>
+        <div style="display:flex;gap:6px">
+          <button class="ib" title="Editar" data-act="p-edit" data-id="${esc(t.id)}">${icon("edit", 17)}</button>
+          <button class="ib no" title="Excluir" data-act="p-del" data-id="${esc(t.id)}">${icon("trash", 17)}</button>
+        </div></div>`;
+        })
+        .join("")
+    : `<p class="muted">Nenhuma temporada ainda. Todas as noites usam a diária padrão.</p>`;
+}
+
+function resetSeasonForm() {
+  S.editSeason = null;
+  $("#pForm").reset();
+  $$("#pChales input").forEach((i) => (i.checked = true));
+  $("#pTitulo").textContent = "Nova temporada";
+  $("#pCancel").hidden = true;
+  $("#pErr").innerHTML = "";
+}
+
+async function onSaveTemporada(e) {
+  e.preventDefault();
+  const err = (m) => ($("#pErr").innerHTML = m ? `<div class="err">${esc(m)}</div>` : "");
+  err("");
+  const inicio = $("#pDe").value;
+  const fim = $("#pAte").value;
+  const preco = Number($("#pValor").value);
+  const ids = $$("#pChales input:checked").map((i) => i.value);
+  if (!inicio || !fim) return err("Informe a data de início e a data final.");
+  if (fim < inicio) return err("A data final precisa ser igual ou depois da data inicial.");
+  if (!(preco > 0)) return err("Informe o valor da noite na temporada.");
+  if (!ids.length) return err("Escolha pelo menos um chalé.");
+  const id = S.editSeason || novaId();
+  const nova = { id, nome: $("#pNome").value.trim(), inicio, fim, preco };
+  for (const cid of ids) {
+    const c = chaleById(cid);
+    const bate = seasonsOf(c).find((t) => t.id !== id && inicio <= t.fim && t.inicio <= fim);
+    if (bate) return err(`${c.nome} já tem a temporada "${bate.nome || "sem nome"}" (${dateBR(bate.inicio)} a ${dateBR(bate.fim)}) nesse período. Ajuste as datas ou edite a outra.`);
+  }
+  const btn = $("#pBtn");
+  btn.disabled = true;
+  try {
+    for (const c of S.chales) {
+      if (!ids.includes(c.id) && !seasonsOf(c).some((t) => t.id === id)) continue;
+      const resto = seasonsOf(c).filter((t) => t.id !== id);
+      await DB.saveChale({ ...c, temporadas: ids.includes(c.id) ? [...resto, nova] : resto });
+    }
+    S.chales = await DB.listChales();
+    resetSeasonForm();
+    toast("Temporada salva!");
+    render();
+  } catch (ex) {
+    console.error(ex);
+    err("Não foi possível salvar: " + ex.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function precoAction(act, id) {
+  if (act === "p-cancel") return resetSeasonForm();
+  if (act === "p-edit") {
+    const t = temporadasAgrupadas().find((x) => x.id === id);
+    if (!t) return;
+    S.editSeason = id;
+    $("#pNome").value = t.nome || "";
+    $("#pDe").value = t.inicio;
+    $("#pAte").value = t.fim;
+    $("#pValor").value = t.preco;
+    $$("#pChales input").forEach((i) => (i.checked = t.chales.includes(i.value)));
+    $("#pTitulo").textContent = "Editar temporada";
+    $("#pCancel").hidden = false;
+    $("#pForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  if (act === "p-del") {
+    const t = temporadasAgrupadas().find((x) => x.id === id);
+    if (!t || !confirm(`Excluir a temporada "${t.nome || "sem nome"}" (${dateBR(t.inicio)} a ${dateBR(t.fim)})? Essas noites voltam à diária padrão.`)) return;
+    for (const c of S.chales) if (seasonsOf(c).some((x) => x.id === id)) await DB.saveChale({ ...c, temporadas: seasonsOf(c).filter((x) => x.id !== id) });
+    S.chales = await DB.listChales();
+    if (S.editSeason === id) resetSeasonForm();
+    toast("Temporada excluída.");
+    return render();
+  }
+  if (act !== "p-cancel" && !S.chales.length) return toast("Cadastre ou aguarde carregar os chalés antes de mexer nos preços.", "warn");
+  if (act === "p-default") {
+    const v = Number($("#pPadrao").value);
+    if (!(v > 0)) return toast("Informe o valor da diária padrão.", "err");
+    if (!confirm(`Mudar a diária padrão de TODOS os chalés para ${brl(v)}?`)) return;
+    for (const c of S.chales) await DB.saveChale({ ...c, preco: v });
+    S.chales = await DB.listChales();
+    toast("Diária padrão atualizada em todos os chalés.");
+    render();
+  }
+}
+
 // ======================================================= AÇÕES
 async function onAction(e) {
   const el = e.target.closest("[data-act]");
@@ -466,6 +637,7 @@ async function onAction(e) {
   const r = id ? byId(id) : null;
   try {
     if (act.startsWith("u-")) return await usuarioAction(act, id);
+    if (act.startsWith("p-")) return await precoAction(act, id);
     switch (act) {
       case "goto-pend": S.filtro.status = "pendente"; $("#fStatus").value = "pendente"; setTab("reservas"); break;
       case "detail": r && openDetail(r); break;
@@ -530,7 +702,7 @@ function openDetail(r) {
     <span class="st st-${esc(r.status)}">${STATUS[r.status] || esc(r.status)}</span>
     <dl class="kv">
       ${row("Chalé", esc(r.chaleNome))}${row("Entrada", dateBR(r.checkIn))}${row("Saída", dateBR(r.checkOut))}${row("Noites", r.noites)}
-      ${row("Hóspedes", r.hospedes || "")}${row("Composição", esc(guestSummary(r)))}${row("Total", r.status === "bloqueio" ? "" : brl(r.total))}
+      ${row("Hóspedes", r.hospedes || "")}${row("Composição", esc(guestSummary(r)))}${row("Total", r.status === "bloqueio" ? "" : brl(r.total))}${row("Confira", valorDivergente(r) !== null ? `⚠ Pela tabela de preços atual o total seria ${brl(valorDivergente(r))}` : "")}
       ${row("Telefone", esc(r.telefone))}${row("E-mail", esc(r.email))}${row("Observações", esc(r.obs))}
       ${row("Origem", r.origem === "admin" ? "Lançada no painel" : "Site")}${row("Criada em", esc(criada))}
     </dl>
@@ -587,8 +759,9 @@ function openNewRes({ chaleId, checkIn } = {}) {
       chaleAtual = c.id;
     }
     const n = f.in.value && f.out.value ? nightsBetween(f.in.value, f.out.value) : 0;
-    if (!totalManual && c && n > 0) f.total.value = (n * c.preco).toFixed(2);
-    $("#nrHint").textContent = n > 0 ? `${n} noite(s) × ${brl(c?.preco)} = ${brl(n * (c?.preco || 0))}` : "";
+    const bd = c && n > 0 ? priceBreakdown(c, f.in.value, f.out.value) : null;
+    if (!totalManual && bd) f.total.value = bd.total.toFixed(2);
+    $("#nrHint").textContent = bd ? `${bd.groups.map((g) => `${g.noites} × ${brl(g.preco)}`).join(" + ")} = ${brl(bd.total)}` : "";
   };
   f.addEventListener("input", (e) => {
     if (e.target.name === "total") totalManual = true;
@@ -637,7 +810,7 @@ function openChaleForm(c = {}) {
         <div class="field"><label>Máximo de pessoas</label><input type="number" name="capacidade" min="1" max="50" value="${c.capacidade || 2}" /><span class="hint">Adultos + crianças</span></div>
         <div class="field"><label>Máximo de crianças</label><input type="number" name="maxCriancas" min="0" max="49" value="${c.id ? kidsLimit(c) : 1}" /><span class="hint">De 0 a 17 anos, dentro do máximo de pessoas. Use 0 para não aceitar crianças.</span></div>
         <div class="field"><label>Quartos</label><input type="number" name="quartos" min="1" value="${c.quartos || 1}" /></div>
-        <div class="field"><label>Diária (R$)</label><input type="number" name="preco" min="0" step="0.01" value="${c.preco ?? ""}" /></div>
+        <div class="field"><label>Diária padrão (R$)</label><input type="number" name="preco" min="0" step="0.01" value="${c.preco ?? ""}" /></div>
         <div class="field"><label>Ordem na lista</label><input type="number" name="ordem" min="1" value="${c.ordem || S.chales.length + 1}" /></div>
       </div>
       <div class="field"><label>Comodidades <span class="hint">(uma por linha)</span></label><textarea name="comodidades">${esc((c.comodidades || []).join("\n"))}</textarea></div>
@@ -728,7 +901,7 @@ function openChaleForm(c = {}) {
       const refs = fotos.map((p) => p.ref);
       await DB.saveChale({
         id: c.id, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, maxCriancas: f.maxCriancas.value, quartos: f.quartos.value,
-        preco: f.preco.value, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos: refs, ativo: f.ativo.checked,
+        preco: f.preco.value, temporadas: c.temporadas, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos: refs, ativo: f.ativo.checked,
       });
       await DB.deleteFotos(original.filter((r) => !refs.includes(r)));
       S.chales = await DB.listChales();

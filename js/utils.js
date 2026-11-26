@@ -128,3 +128,31 @@ const P = {
 };
 export const icon = (name, size = 20) =>
   `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ""}</svg>`;
+
+// ---------------------------------------------------------------- preços e temporadas
+// chale.preco = diária padrão; chale.temporadas = [{ id, nome, inicio, fim, preco }] (fim = último dia, inclusive)
+export const seasonsOf = (c) => (Array.isArray(c?.temporadas) ? c.temporadas : []);
+
+/** Valor da noite que começa em "dia" (AAAA-MM-DD): o da temporada que cobre o dia ou a diária padrão */
+export function precoNoite(c, dia) {
+  const t = seasonsOf(c).find((x) => dia >= x.inicio && dia <= x.fim);
+  return Number(t ? t.preco : c?.preco) || 0;
+}
+export const minPreco = (c) => Math.min(Number(c?.preco) || 0, ...seasonsOf(c).map((t) => Number(t.preco) || 0));
+export const maxPreco = (c) => Math.max(Number(c?.preco) || 0, ...seasonsOf(c).map((t) => Number(t.preco) || 0));
+
+/** Soma noite a noite. Retorna { total, noites, groups: [{ preco, noites }] } (agrupado por valor) */
+export function priceBreakdown(c, checkIn, checkOut) {
+  const groups = [];
+  let total = 0;
+  let noites = 0;
+  for (const d of eachNight(checkIn, checkOut)) {
+    const p = precoNoite(c, d);
+    total += p;
+    noites++;
+    const g = groups.find((x) => x.preco === p);
+    if (g) g.noites++;
+    else groups.push({ preco: p, noites: 1 });
+  }
+  return { total: Math.round(total * 100) / 100, noites, groups };
+}

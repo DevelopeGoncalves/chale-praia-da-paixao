@@ -141,5 +141,14 @@ code { background: var(--areia-2); padding: 1px 6px; border-radius: 6px; }
 .user-row.off b { text-decoration: line-through; opacity: 0.6; }
 @media (max-width: 900px) { .users-grid { grid-template-columns: 1fr; } }
 
+/* preços e temporadas */
+.checks { display: grid; gap: 8px; }
+.field .checks input[type="checkbox"] { width: 20px; height: 20px; padding: 0; flex: none; accent-color: var(--palmeira); }
+.mod-grid .field { min-width: 0; }
+.mod-grid input[type="date"] { min-width: 0; }
+.checks label { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.mini.off { opacity: 0.55; }
+.warnline { color: var(--hibisco) !important; font-weight: 800 !important; }
+
 /* o padding global de "section" (site público) não vale no painel */
 .adm-main section { padding: 0; }

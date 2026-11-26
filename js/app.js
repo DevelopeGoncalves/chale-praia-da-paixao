@@ -2,7 +2,7 @@ import { SITE } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
 import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
 import { createReserva, hydrateFotos, isDemo, listChales, listOcupacao } from "./db.js";
-import { $, $$, addDays, brl, busyNights, dateBR, esc, icon, maskPhone, nightsBetween, today, waLink } from "./utils.js";
+import { $, $$, addDays, brl, busyNights, dateBR, esc, icon, maskPhone, minPreco, nightsBetween, priceBreakdown, seasonsOf, today, waLink } from "./utils.js";
 
 const state = { chales: [], ocup: [], chale: null };
 let cal;
@@ -124,7 +124,7 @@ function renderChales() {
         <p>${esc(c.descricao)}</p>
         <div class="amen">${(c.comodidades || []).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
         <div class="card-foot">
-          <div class="price"><small>a partir de</small><b>${brl(c.preco)} <span>/ noite</span></b></div>
+          <div class="price"><small>a partir de</small><b>${brl(minPreco(c))} <span>/ noite</span></b></div>
           <div style="display:flex;gap:8px">
             <button class="btn btn-ghost btn-sm" data-det="${esc(c.id)}">Detalhes</button>
             <button class="btn btn-sun btn-sm" data-book="${esc(c.id)}">Reservar</button>
@@ -144,6 +144,17 @@ $("#chalesGrid").addEventListener("click", (e) => {
   if (book) chooseChale(book.dataset.book, true);
 });
 
+/** Tabela "Valores por período" (diária padrão + temporadas que ainda não terminaram) */
+function periodos(c) {
+  const hoje = today();
+  const temps = seasonsOf(c).filter((t) => t.fim >= hoje).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  if (!temps.length) return "";
+  return `<h4 class="mh">Valores por noite</h4><ul class="seasons">
+    <li><span>Diária padrão</span><b>${brl(c.preco)}</b></li>
+    ${temps.map((t) => `<li><span>${t.nome ? esc(t.nome) + " · " : ""}${dateBR(t.inicio)} a ${dateBR(t.fim)}</span><b>${brl(t.preco)}</b></li>`).join("")}
+  </ul>`;
+}
+
 function openDetails(id) {
   const c = state.chales.find((x) => x.id === id);
   if (!c) return;
@@ -159,7 +170,8 @@ function openDetails(id) {
     <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes${kidsLimit(c) < c.capacidade - 1 ? ` (até ${kidsLimit(c)} criança${kidsLimit(c) === 1 ? "" : "s"})` : ""}</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
     ${c.descricao ? `<p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>` : ""}
     ${(c.comodidades || []).length ? `<h4 class="mh">O que tem no chalé</h4><div class="amen" style="margin-bottom:18px">${c.comodidades.map((a) => `<span>${esc(a)}</span>`).join("")}</div>` : ""}
-    <div class="card-foot"><div class="price"><small>diária</small><b>${brl(c.preco)}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>
+    ${periodos(c)}
+    <div class="card-foot"><div class="price"><small>${seasonsOf(c).length ? "a partir de" : "diária"}</small><b>${brl(minPreco(c))}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>
     ${video}`;
   hydrateFotos($("#modal"));
   $("#modal").scrollTop = 0;
@@ -181,7 +193,7 @@ document.addEventListener("keydown", (e) => e.key === "Escape" && closeModal());
 function renderPick() {
   $("#pick").innerHTML = state.chales
     .map(
-      (c) => `<label><input type="radio" name="chale" value="${esc(c.id)}" /><span class="opt"><b>${esc(c.nome)}</b><small>${brl(c.preco)} / noite · ${c.capacidade} pessoas</small></span></label>`
+      (c) => `<label><input type="radio" name="chale" value="${esc(c.id)}" /><span class="opt"><b>${esc(c.nome)}</b><small>${seasonsOf(c).length ? "a partir de " : ""}${brl(minPreco(c))} / noite · ${c.capacidade} pessoas</small></span></label>`
     )
     .join("");
 }
@@ -209,13 +221,16 @@ function updateSummary() {
   $("#rOut").textContent = checkOut ? dateBR(checkOut) : "—";
   const c = state.chale;
   const n = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
+  const bd = c && n ? priceBreakdown(c, checkIn, checkOut) : null;
   const line = (a, b) => `<div class="ln"><span>${a}</span><span>${b}</span></div>`;
   $("#resumo").innerHTML =
     line("Chalé", c ? esc(c.nome) : "—") +
     line("Período", n ? `${dateBR(checkIn)} → ${dateBR(checkOut)}` : "—") +
     line("Noites", n || "—") +
-    line("Diária", c ? brl(c.preco) : "—") +
-    `<div class="ln tot"><span>Total</span><b>${c && n ? brl(n * c.preco) : "—"}</b></div>`;
+    (bd
+      ? bd.groups.map((g) => line(`${g.noites} noite${g.noites > 1 ? "s" : ""} × ${brl(g.preco)}`, brl(g.noites * g.preco))).join("")
+      : line("Diária", c ? `${seasonsOf(c).length ? "a partir de " : ""}${brl(minPreco(c))}` : "—")) +
+    `<div class="ln tot"><span>Total</span><b>${bd ? brl(bd.total) : "—"}</b></div>`;
 }
 
 // ---------- hóspedes (adultos, crianças com idade, pets) ----------
@@ -270,7 +285,7 @@ $("#form").addEventListener("submit", async (e) => {
   btn.textContent = "Enviando…";
   const dados = {
     chaleId: c.id, chaleNome: c.nome, checkIn, checkOut, noites, hospedes: g.hospedes, adultos: g.adultos, criancas: g.criancas, pets: g.pets,
-    nome, telefone: tel, email, obs: $("#fObs").value.trim(), total: noites * c.preco,
+    nome, telefone: tel, email, obs: $("#fObs").value.trim(), total: priceBreakdown(c, checkIn, checkOut).total,
   };
   try {
     await createReserva(dados);
