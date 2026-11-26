@@ -18,14 +18,23 @@ $("#heroBadges").innerHTML = `
 $("#timesNote").innerHTML = `${icon("clock", 16)} <span>Entrada a partir das ${esc(SITE.checkInHora)} · saída até as ${esc(SITE.checkOutHora)}.</span>`;
 $("#sinalNote").innerHTML = `${icon("shield", 16)} <span>Isto é uma <b>pré-reserva</b>: nenhum pagamento é feito agora. Entraremos em contato pelo WhatsApp para combinar o sinal de ${SITE.sinalPercent}% e confirmar.</span>`;
 
+const temMapa = Number.isFinite(SITE.latitude) && Number.isFinite(SITE.longitude);
+const coord = `${SITE.latitude},${SITE.longitude}`;
+const mapaLink = `https://www.google.com/maps/search/?api=1&query=${coord}`;
+const rotaLink = `https://www.google.com/maps/dir/?api=1&destination=${coord}`;
 const info = [];
-info.push(`<div><span class="ic">${icon("pin")}</span><span><small>Endereço</small><b>${esc(SITE.endereco)}</b></span></div>`);
+info.push(
+  temMapa
+    ? `<a href="${mapaLink}" target="_blank" rel="noopener"><span class="ic">${icon("pin")}</span><span><small>Endereço · abrir no mapa</small><b>${esc(SITE.endereco)}</b></span></a>`
+    : `<div><span class="ic">${icon("pin")}</span><span><small>Endereço</small><b>${esc(SITE.endereco)}</b></span></div>`
+);
 info.push(`<a href="${waLink(SITE.whatsapp)}" target="_blank" rel="noopener"><span class="ic">${icon("chat")}</span><span><small>WhatsApp</small><b>${esc(fmtWa(SITE.whatsapp))}</b></span></a>`);
 if (SITE.email) info.push(`<a href="mailto:${esc(SITE.email)}"><span class="ic">${icon("mail")}</span><span><small>E-mail</small><b>${esc(SITE.email)}</b></span></a>`);
 if (SITE.instagram) info.push(`<a href="https://instagram.com/${esc(SITE.instagram)}" target="_blank" rel="noopener"><span class="ic">${icon("instagram")}</span><span><small>Instagram</small><b>@${esc(SITE.instagram)}</b></span></a>`);
 $("#infoList").innerHTML = info.join("");
-$("#mapBox").innerHTML = SITE.mapaEmbed
-  ? `<iframe src="${esc(SITE.mapaEmbed)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Mapa"></iframe>`
+$("#mapBox").innerHTML = temMapa
+  ? `<iframe src="https://www.google.com/maps?q=${coord}&z=16&hl=pt-BR&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Localização da ${esc(SITE.nome)} no mapa"></iframe>
+     <a class="map-go btn btn-sun btn-sm" href="${rotaLink}" target="_blank" rel="noopener">${icon("pin", 16)} Como chegar</a>`
   : `<div class="ph">${icon("pin", 40)}<br />Pé na areia da Praia da Paixão</div>`;
 
 function fmtWa(n) {

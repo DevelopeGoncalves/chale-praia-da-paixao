@@ -28,9 +28,10 @@ export const SITE = {
   whatsapp: "5500000000000",
   email: "contato@seudominio.com.br",
   instagram: "", // ex.: "chalespraiadapaixao" (sem @). Deixe vazio para ocultar
-  endereco: "Praia da Paixão — informe aqui o endereço completo",
-  // Cole aqui o link "Incorporar um mapa" do Google Maps (src do iframe). Opcional.
-  mapaEmbed: "",
+  endereco: "Praia da Paixão", // acrescente rua e número quando quiser (ex.: "Rua das Palmeiras, 100 — Praia da Paixão")
+  // Localização exata da pousada (o mapa e o botão "Como chegar" usam estas coordenadas)
+  latitude: -17.250483,
+  longitude: -39.219574,
 
   checkInHora: "14:00",
   checkOutHora: "12:00",

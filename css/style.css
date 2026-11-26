@@ -249,7 +249,8 @@ section { padding: 84px 0; }
 .info-list > :nth-child(4) .ic { background: var(--hibisco); }
 .info-list small { display: block; color: var(--muted); font-weight: 800; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .info-list b { font-size: 1.02rem; }
-.map { border-radius: var(--r); overflow: hidden; min-height: 320px; background: var(--pores); display: grid; place-items: center; box-shadow: var(--shadow); }
+.map { position: relative; border-radius: var(--r); overflow: hidden; min-height: 320px; background: var(--pores); display: grid; place-items: center; box-shadow: var(--shadow); }
+.map .map-go { position: absolute; left: 12px; bottom: 12px; z-index: 2; box-shadow: var(--shadow); }
 .map iframe { width: 100%; height: 100%; min-height: 340px; border: 0; }
 .map .ph { text-align: center; font-family: var(--font-display); font-size: 1.5rem; padding: 20px; color: var(--brasa); }
 
