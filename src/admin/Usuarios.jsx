@@ -49,10 +49,6 @@ export default function Usuarios({ ctx }) {
   async function acao(tipo, u) {
     const quem = u.nome || u.email;
     try {
-      if (tipo === "reset") {
-        await DB.resetPassword(sb, u.email);
-        return toast(`Link para nova senha enviado para ${u.email}.`);
-      }
       if (tipo === "off") {
         if (!confirm(`Bloquear o acesso de ${quem} ao painel?`)) return;
         await DB.setUsuarioAtivo(sb, u, false);
@@ -86,7 +82,7 @@ export default function Usuarios({ ctx }) {
             <div className="field">
               <label htmlFor="uSenha">Senha inicial</label>
               <input id="uSenha" type="text" minLength={8} maxLength={60} autoComplete="new-password" value={f.senha} onChange={(e) => setF({ ...f, senha: e.target.value })} />
-              <span className="hint">Mínimo 8 caracteres, com letras e números. Passe a senha para a pessoa; ela pode trocar depois em "Minha senha".</span>
+              <span className="hint">Mínimo 8 caracteres, com letras e números. Passe a senha para a pessoa; ela pode trocar depois em "Minha senha". Se alguém esquecer a senha, remova e crie de novo.</span>
             </div>
             <button className="btn btn-sun" style={{ width: "100%" }} type="submit" disabled={busy}><Icon name="plus" size={16} /> {busy ? "Criando…" : "Criar administrador"}</button>
           </form>
@@ -113,7 +109,6 @@ export default function Usuarios({ ctx }) {
                       <span className="muted" style={{ fontWeight: 700 }}>Você</span>
                     ) : (
                       <>
-                        <button className="ib" title="Enviar link para nova senha" aria-label="Enviar link para nova senha" onClick={() => acao("reset", u)}><Icon name="mail" size={17} /></button>
                         {off ? (
                           <button className="ib ok" title="Reativar acesso" aria-label="Reativar acesso" onClick={() => acao("on", u)}><Icon name="check" size={17} /></button>
                         ) : (

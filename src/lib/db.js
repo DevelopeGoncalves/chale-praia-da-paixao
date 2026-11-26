@@ -209,12 +209,6 @@ export async function changePassword(sb, email, atual, nova) {
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
 }
 
-/** Envia o e-mail com o link para criar uma nova senha (volta para o painel) */
-export async function resetPassword(sb, email) {
-  const { error } = await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: `${location.origin}/admin/` });
-  if (error) throw Object.assign(new Error(error.message), { code: error.code || error.status });
-}
-
 // ================================================================ USUÁRIOS (o master nunca aparece)
 export async function listUsuarios(sb) {
   const { data, error } = await sb.from("admins").select("*");

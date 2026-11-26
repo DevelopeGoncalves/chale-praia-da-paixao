@@ -60,13 +60,14 @@ Para mudar o banco, crie um novo arquivo em `supabase/migrations/` e aplique no 
 - **Master**: `alexgoncalves_21@hotmail.com` (definido em `src/lib/config.js`, no banco e nas funções). Não aparece para os outros e ninguém consegue bloqueá-lo ou removê-lo.
 - **Administradores**: criados no painel, aba **Usuários** (o master ou qualquer admin pode criar). Bloquear corta o acesso na hora; remover apaga também a conta de login.
 - Cadastro público está **desligado**: ninguém cria conta sozinho.
-- "Esqueci minha senha" manda um link por e-mail que abre o painel para criar a nova senha.
+- Não há "Esqueci minha senha": cada um troca a própria senha em **Minha senha**. Se um administrador esquecer, remova e crie de novo na aba Usuários.
 
 ## App do painel + notificações
 1. No celular, abra `https://SEU-SITE/admin/` e entre.
    - **Android (Chrome)**: botão **Instalar app** no topo (ou menu ⋮ → Instalar app).
    - **iPhone (Safari, iOS 16.4+)**: Compartilhar → **Adicionar à Tela de Início**. No iPhone a notificação só funciona com o app instalado.
 2. Abra o app pelo ícone, toque em **Avisos → Ativar notificações** e permita.
+   - No iPhone, confira em **Ajustes → Notificações → Painel Pousada**: Permitir Notificações, Tela Bloqueada, Central e Faixas ligados. Modo Foco/Não Perturbe esconde os avisos.
 3. Use **Enviar notificação de teste** para conferir.
 
 A cada pré-reserva feita no site, o banco chama a função `notificar-reserva`, que envia o aviso para todos os aparelhos ativados (do master e dos admins ativos). Tocar no aviso abre o painel já na reserva. Com o painel aberto, a lista também atualiza sozinha (tempo real).
@@ -84,6 +85,5 @@ npm run migrar -- --so-reservas
 (traz só as reservas novas, sem desfazer o que você editou nos chalés pelo painel novo).
 
 ## Limites do plano grátis do Supabase
-- E-mails de "esqueci minha senha": no máximo ~2 por hora e com texto padrão (em inglês). Para personalizar e liberar, configure um SMTP próprio em Authentication → Emails.
 - Projeto grátis **pausa após 7 dias sem nenhum acesso** (o site com visitas já conta como acesso).
 - Proteção contra senhas vazadas (HaveIBeenPwned) só no plano Pro.

@@ -37,7 +37,7 @@ function Login({ msg }) {
       setAviso({
         t: "err",
         m: /rate|too many|429/i.test(s)
-          ? 'Muitas tentativas. Por segurança, espere alguns minutos ou use "Esqueci minha senha".'
+          ? 'Muitas tentativas. Por segurança, espere alguns minutos e tente de novo.'
           : /invalid|credential|banned|400/i.test(s)
             ? "E-mail ou senha incorretos."
             : /fetch|network/i.test(s)
@@ -46,15 +46,6 @@ function Login({ msg }) {
       });
     } finally {
       setBusy(false);
-    }
-  }
-  async function esqueci() {
-    if (!email.trim()) return setAviso({ t: "err", m: 'Digite seu e-mail no campo acima e clique de novo em "Esqueci minha senha".' });
-    try {
-      await DB.resetPassword(sb, email);
-      setAviso({ t: "ok", m: "Se esse e-mail tiver acesso, enviamos um link para criar uma nova senha. Veja também a caixa de spam." });
-    } catch (ex) {
-      setAviso({ t: "err", m: /rate|429/i.test(String(ex.code) + ex.message) ? "Muitos e-mails enviados. Espere um pouco e tente de novo." : "Não foi possível enviar agora. Tente de novo em instantes." });
     }
   }
   return (
@@ -66,39 +57,7 @@ function Login({ msg }) {
         <div className="field"><label htmlFor="lEmail">E-mail</label><input id="lEmail" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="field"><label htmlFor="lPass">Senha</label><input id="lPass" type="password" autoComplete="current-password" required value={senha} onChange={(e) => setSenha(e.target.value)} /></div>
         <button className="btn btn-sun" style={{ width: "100%" }} disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
-        <p style={{ marginTop: 10, textAlign: "center" }}><button type="button" className="linkbtn" onClick={esqueci}>Esqueci minha senha</button></p>
         <p style={{ marginTop: 14, textAlign: "center" }}><a href="/" className="hint">← Voltar ao site</a></p>
-      </form>
-    </section>
-  );
-}
-
-/** Chegou pelo link do e-mail "esqueci minha senha" */
-function NovaSenha({ onPronto }) {
-  const [a, setA] = useState("");
-  const [b, setB] = useState("");
-  const [erro, setErro] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function salvar(e) {
-    e.preventDefault();
-    if (senhaFraca(a)) return setErro(SENHA_REGRA);
-    if (a !== b) return setErro("As duas senhas não são iguais.");
-    setBusy(true);
-    const { error } = await sb.auth.updateUser({ password: a });
-    setBusy(false);
-    if (error) return setErro(/same|different/i.test(error.message) ? "A nova senha precisa ser diferente da anterior." : "Não foi possível salvar: " + error.message);
-    history.replaceState(null, "", "/admin/");
-    onPronto();
-  }
-  return (
-    <section className="login-view">
-      <form className="login-card" onSubmit={salvar}>
-        <img src="/assets/logo.png?v=2" alt="Pousada Encanto do Sol" />
-        <h1>Criar nova senha</h1>
-        {erro && <div className="err">{erro}</div>}
-        <div className="field"><label htmlFor="n1">Nova senha</label><input id="n1" type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} /><span className="hint">{SENHA_REGRA}</span></div>
-        <div className="field"><label htmlFor="n2">Repita a nova senha</label><input id="n2" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></div>
-        <button className="btn btn-sun" style={{ width: "100%" }} disabled={busy}>Salvar nova senha</button>
       </form>
     </section>
   );
@@ -398,7 +357,7 @@ function Shell({ user }) {
 
 // ======================================================================= RAIZ
 export default function App() {
-  const [st, setSt] = useState({ carregando: true, user: null, msg: "", recuperar: false });
+  const [st, setSt] = useState({ carregando: true, user: null, msg: "" });
 
   useEffect(() => {
     let vivo = true;
@@ -409,7 +368,7 @@ export default function App() {
       if (!vivo) return;
       if (!p) {
         await sb.auth.signOut();
-        return setSt({ carregando: false, user: null, msg: "Este usuário não tem permissão de administrador (ou o acesso foi bloqueado).", recuperar: false });
+        return setSt({ carregando: false, user: null, msg: "Este usuário não tem permissão de administrador (ou o acesso foi bloqueado)."});
       }
       setSt((s) => ({ ...s, carregando: false, user: p, msg: "" }));
       sincronizarPush(sb);
@@ -417,8 +376,7 @@ export default function App() {
     const { data } = sb.auth.onAuthStateChange((evento, session) => {
       // o Supabase recomenda não chamar o banco dentro deste callback: agenda para logo depois
       setTimeout(() => {
-        if (evento === "PASSWORD_RECOVERY") return setSt({ carregando: false, user: null, msg: "", recuperar: true });
-        if (evento === "SIGNED_OUT") return setSt((s) => ({ ...s, carregando: false, user: null, recuperar: false }));
+        if (evento === "SIGNED_OUT") return setSt((s) => ({ ...s, carregando: false, user: null }));
         if (evento === "INITIAL_SESSION" || evento === "SIGNED_IN" || evento === "USER_UPDATED") verificar(session);
       }, 0);
     });
@@ -428,7 +386,6 @@ export default function App() {
     };
   }, []);
 
-  if (st.recuperar) return <NovaSenha onPronto={() => setSt((s) => ({ ...s, recuperar: false }))} />;
   if (st.carregando) return <section className="login-view"><div className="login-card" style={{ textAlign: "center" }}><img src="/assets/logo.png?v=2" alt="" /><p className="muted">Carregando…</p></div></section>;
   if (!st.user) return <Login msg={st.msg} />;
   return <Shell user={st.user} />;

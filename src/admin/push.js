@@ -15,7 +15,9 @@ const b64ToU8 = (b64) => {
 export async function registrarSW() {
   if (!("serviceWorker" in navigator)) return null;
   try {
-    return await navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/" });
+    const r = await navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin/", updateViaCache: "none" });
+    r.update().catch(() => {}); // sempre confere se há versão nova (o iPhone segura a antiga)
+    return r;
   } catch (e) {
     console.warn("Service worker não registrado:", e);
     return null;
