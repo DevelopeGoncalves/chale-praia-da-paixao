@@ -103,7 +103,14 @@ export async function saveChale(c) {
     .filter((t) => t && t.inicio && t.fim && Number(t.preco) > 0)
     .map((t) => ({ id: String(t.id), nome: String(t.nome || ""), inicio: t.inicio, fim: t.fim, preco: Number(t.preco) }));
   const faixa = [Number(c.preco) || 0, ...temporadas.map((t) => t.preco)];
+  const txt = (v, n) => String(v ?? "").trim().slice(0, n);
+  const destaques = (Array.isArray(c.destaques) ? c.destaques : []).map((d) => ({ icone: txt(d?.icone, 20), texto: txt(d?.texto, 80) })).filter((d) => d.texto).slice(0, 30);
+  const categorias = (Array.isArray(c.categorias) ? c.categorias : [])
+    .map((k) => ({ icone: txt(k?.icone, 20), titulo: txt(k?.titulo, 60), itens: (Array.isArray(k?.itens) ? k.itens : []).map((i) => txt(i, 80)).filter(Boolean).slice(0, 40) }))
+    .filter((k) => k.titulo)
+    .slice(0, 12);
   const data = {
+    destaques, categorias,
     temporadas, precoMin: Math.min(...faixa), precoMax: Math.max(...faixa), // as regras do Firestore usam a faixa para conferir o total
     nome: c.nome, descricao: c.descricao || "", capacidade: Number(c.capacidade) || 2, quartos: Number(c.quartos) || 1,
     maxCriancas: Math.max(0, Math.min(Number.isFinite(Number(c.maxCriancas)) && String(c.maxCriancas) !== "" ? Math.floor(Number(c.maxCriancas)) : (Number(c.capacidade) || 2) - 1, (Number(c.capacidade) || 2) - 1)),

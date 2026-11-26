@@ -1,7 +1,7 @@
 import { SITE } from "./config.js";
 import * as DB from "./db.js";
 import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
-import { $, $$, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, precoNoite, priceBreakdown, seasonsOf, today, toast, waLink } from "./utils.js";
+import { $, $$, CHALE_ICONS, MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, esc, findConflict, icon, iso, maskPhone, nightsBetween, precoNoite, priceBreakdown, seasonsOf, today, toast, waLink } from "./utils.js";
 
 const S = {
   user: null,
@@ -813,7 +813,16 @@ function openChaleForm(c = {}) {
         <div class="field"><label>Diária padrão (R$)</label><input type="number" name="preco" min="0" step="0.01" value="${c.preco ?? ""}" /></div>
         <div class="field"><label>Ordem na lista</label><input type="number" name="ordem" min="1" value="${c.ordem || S.chales.length + 1}" /></div>
       </div>
-      <div class="field"><label>Comodidades <span class="hint">(uma por linha)</span></label><textarea name="comodidades">${esc((c.comodidades || []).join("\n"))}</textarea></div>
+      <div class="field"><label>Descrição curta das comodidades <span class="hint">(uma por linha — aparece nos chips do card do site)</span></label><textarea name="comodidades">${esc((c.comodidades || []).join("\n"))}</textarea></div>
+      <div class="field"><label>Destaques com ícone <span class="hint">(aparecem no topo dos detalhes: ex. Wi-Fi grátis, 30 m², Café da manhã)</span></label>
+        <div id="destEd" class="ed-list"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="destAdd">${icon("plus", 15)} Adicionar destaque</button>
+      </div>
+      <div class="field"><label>Comodidades por categoria <span class="hint">(ex.: Banheiro, Entretenimento, Cozinha)</span></label>
+        <div id="catEd" class="ed-list"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="catAdd">${icon("plus", 15)} Adicionar categoria</button>
+      </div>
+      <label class="check-line"><input type="checkbox" name="aplicarTodos" /> Aplicar estes destaques e categorias também aos outros chalés</label>
       <div class="field"><label>Fotos <span class="hint">(a primeira é a capa)</span></label>
         <div class="fotos-ed" id="fotosEd"></div>
         <div class="fotos-add">
@@ -830,6 +839,34 @@ function openChaleForm(c = {}) {
   );
   const f = $("#chForm");
   const original = [...(c.fotos || [])];
+
+  // destaques com ícone e comodidades por categoria
+  const dest = (c.destaques || []).map((d) => ({ ...d }));
+  const cats = (c.categorias || []).map((k) => ({ icone: k.icone || "", titulo: k.titulo || "", itens: [...(k.itens || [])] }));
+  const iconSel = (attr, val) => `<select ${attr} aria-label="Ícone"><option value="">Ícone automático</option>${CHALE_ICONS.map(([id, nome]) => `<option value="${id}" ${val === id ? "selected" : ""}>${nome}</option>`).join("")}</select>`;
+  const drawDest = () => {
+    $("#destEd").innerHTML = dest.length
+      ? dest.map((d, i) => `<div class="ed-row">${iconSel(`data-di="${i}"`, d.icone)}<input data-dt="${i}" value="${esc(d.texto || "")}" maxlength="80" placeholder="Ex.: Wi-Fi grátis" /><button type="button" class="ib no" data-drm="${i}" title="Remover">${icon("x", 15)}</button></div>`).join("")
+      : `<p class="hint">Nenhum destaque ainda.</p>`;
+  };
+  const drawCats = () => {
+    $("#catEd").innerHTML = cats.length
+      ? cats.map((k, i) => `<div class="ed-cat"><div class="ed-row">${iconSel(`data-ci="${i}"`, k.icone)}<input data-ct="${i}" value="${esc(k.titulo)}" maxlength="60" placeholder="Nome da categoria (ex.: Banheiro)" /><button type="button" class="ib no" data-crm="${i}" title="Remover categoria">${icon("x", 15)}</button></div><textarea data-cl="${i}" placeholder="Um item por linha&#10;Chuveiro&#10;Toalhas&#10;Papel higiênico">${esc(k.itens.join("\n"))}</textarea></div>`).join("")
+      : `<p class="hint">Nenhuma categoria ainda.</p>`;
+  };
+  drawDest();
+  drawCats();
+  $("#destAdd").addEventListener("click", () => { if (dest.length < 30) { dest.push({ icone: "", texto: "" }); drawDest(); } });
+  $("#catAdd").addEventListener("click", () => { if (cats.length < 12) { cats.push({ icone: "", titulo: "", itens: [] }); drawCats(); } });
+  $("#destEd").addEventListener("input", (e) => { if (e.target.dataset.dt != null) dest[Number(e.target.dataset.dt)].texto = e.target.value; });
+  $("#destEd").addEventListener("change", (e) => { if (e.target.dataset.di != null) dest[Number(e.target.dataset.di)].icone = e.target.value; });
+  $("#destEd").addEventListener("click", (e) => { const b = e.target.closest("[data-drm]"); if (b) { dest.splice(Number(b.dataset.drm), 1); drawDest(); } });
+  $("#catEd").addEventListener("input", (e) => {
+    if (e.target.dataset.ct != null) cats[Number(e.target.dataset.ct)].titulo = e.target.value;
+    if (e.target.dataset.cl != null) cats[Number(e.target.dataset.cl)].itens = e.target.value.split("\n").map((s) => s.trim()).filter(Boolean);
+  });
+  $("#catEd").addEventListener("change", (e) => { if (e.target.dataset.ci != null) cats[Number(e.target.dataset.ci)].icone = e.target.value; });
+  $("#catEd").addEventListener("click", (e) => { const b = e.target.closest("[data-crm]"); if (b) { cats.splice(Number(b.dataset.crm), 1); drawCats(); } });
   // cada item: { ref } (já salva) ou { data } (nova, ainda não enviada)
   const fotos = original.map((ref) => ({ ref }));
   const drawFotos = () => {
@@ -899,11 +936,15 @@ function openChaleForm(c = {}) {
       }
       btn.textContent = "Salvando…";
       const refs = fotos.map((p) => p.ref);
-      await DB.saveChale({
-        id: c.id, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, maxCriancas: f.maxCriancas.value, quartos: f.quartos.value,
+      const salvoId = await DB.saveChale({
+        id: c.id, destaques: dest, categorias: cats, nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), capacidade: f.capacidade.value, maxCriancas: f.maxCriancas.value, quartos: f.quartos.value,
         preco: f.preco.value, temporadas: c.temporadas, ordem: f.ordem.value, comodidades: lines(f.comodidades.value), fotos: refs, ativo: f.ativo.checked,
       });
       await DB.deleteFotos(original.filter((r) => !refs.includes(r)));
+      if (f.aplicarTodos.checked) {
+        btn.textContent = "Aplicando aos outros chalés…";
+        for (const o of S.chales) if (o.id !== salvoId) await DB.saveChale({ ...o, destaques: dest, categorias: cats });
+      }
       S.chales = await DB.listChales();
       render();
       closeModal();

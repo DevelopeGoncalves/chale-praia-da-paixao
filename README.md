@@ -72,3 +72,6 @@ cd tests && npm install && npm test
 - Cada chalé tem a **diária padrão** (aba Chalés) e pode ter **temporadas** (aba **Preços**): período + valor por noite. A noite que cai na temporada usa o valor dela; as outras usam a padrão. O total é somado noite a noite.
 - A aba Preços aplica a diária padrão a todos os chalés de uma vez e cria/edita/exclui temporadas para todos ou só alguns chalés (sem sobreposição no mesmo chalé).
 - O Firestore confere o total da pré-reserva dentro da faixa (noites × menor diária) a (noites × maior diária) de cada chalé (`precoMin`/`precoMax`, gravados pelo painel). O painel recalcula o valor exato e marca com ⚠ as pré-reservas pendentes cujo total não bate com a tabela.
+
+## Detalhes do chalé (destaques e categorias)
+No painel, em **Chalés → Editar**: **Destaques com ícone** (lista no topo dos detalhes, ex.: Wi-Fi grátis, 30 m²) e **Comodidades por categoria** (Banheiro, Entretenimento…, um item por linha). Sem ícone escolhido, o sistema escolhe pelo texto. Marque "Aplicar aos outros chalés" para copiar para todos.

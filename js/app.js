@@ -1,7 +1,7 @@
 import { SITE, firebaseConfig } from "./config.js";
 import { RangeCalendar } from "./calendar.js";
 import { guestSummary, kidsLimit, mountGuests } from "./guests.js";
-import { $, $$, addDays, brl, busyNights, dateBR, esc, icon, maskPhone, minPreco, nightsBetween, priceBreakdown, seasonsOf, today, waLink } from "./utils.js";
+import { $, $$, addDays, brl, busyNights, dateBR, esc, guessIcon, icon, maskPhone, minPreco, nightsBetween, priceBreakdown, seasonsOf, today, waLink } from "./utils.js";
 
 // A conexão com o Firebase (db.js) carrega à parte: se demorar ou for bloqueada na rede da pessoa,
 // o resto do site (menu, fotos, contato, mapa) continua funcionando e a lista mostra erro + "Tentar de novo".
@@ -129,7 +129,7 @@ function renderChales() {
         <h3>${esc(c.nome)}</h3>
         <div class="meta"><span>${icon("users", 17)} ${c.capacidade} hóspedes</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
         <p>${esc(c.descricao)}</p>
-        <div class="amen">${(c.comodidades || []).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
+        <div class="amen">${chipsDoCard(c).map((a) => `<span>${esc(a)}</span>`).join("")}</div>
         <div class="card-foot">
           <div class="price"><small>a partir de</small><b>${brl(minPreco(c))} <span>/ noite</span></b></div>
           <div style="display:flex;gap:8px">
@@ -150,6 +150,26 @@ $("#chalesGrid").addEventListener("click", (e) => {
   if (det) openDetails(det.dataset.det);
   if (book) chooseChale(book.dataset.book, true);
 });
+
+/** Chips do card: as comodidades simples ou, se não houver, os textos dos destaques */
+function chipsDoCard(c) {
+  return (c.comodidades || []).length ? c.comodidades : (c.destaques || []).map((d) => d.texto);
+}
+
+/** Destaques com ícone + comodidades por categoria (ou lista simples com ícones se só houver "comodidades") */
+function comodidadesHtml(c) {
+  const dest = (c.destaques || []).filter((d) => d.texto);
+  const cats = (c.categorias || []).filter((k) => k.titulo && (k.itens || []).length);
+  const li = (ic, t) => `<li><span class="di">${icon(ic, 20)}</span><span>${esc(t)}</span></li>`;
+  let h = "";
+  if (dest.length) h += `<ul class="dest-list">${dest.map((d) => li(d.icone || guessIcon(d.texto), d.texto)).join("")}</ul>`;
+  if (cats.length)
+    h += `<h4 class="mh">Comodidades do chalé</h4>` +
+      cats.map((k) => `<div class="cat"><h5><span class="di">${icon(k.icone || guessIcon(k.titulo), 20)}</span>${esc(k.titulo)}</h5><ul>${k.itens.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("");
+  if (!dest.length && !cats.length && (c.comodidades || []).length)
+    h += `<h4 class="mh">O que tem no chalé</h4><ul class="dest-list">${c.comodidades.map((a) => li(guessIcon(a), a)).join("")}</ul>`;
+  return h;
+}
 
 /** Tabela "Valores por período" (diária padrão + temporadas que ainda não terminaram) */
 function periodos(c) {
@@ -176,7 +196,7 @@ function openDetails(id) {
     ${fotos ? `<div class="gallery" aria-label="Fotos do ${esc(c.nome)}">${fotos}</div>${c.fotos.length > 1 ? `<p class="hint gal-hint">Arraste para o lado para ver todas as fotos →</p>` : ""}` : ""}
     <div class="meta" style="margin-bottom:10px"><span>${icon("users", 17)} até ${c.capacidade} hóspedes${kidsLimit(c) < c.capacidade - 1 ? ` (até ${kidsLimit(c)} criança${kidsLimit(c) === 1 ? "" : "s"})` : ""}</span><span>${icon("bed", 17)} ${c.quartos} ${c.quartos > 1 ? "quartos" : "quarto"}</span></div>
     ${c.descricao ? `<p style="color:var(--muted);margin-bottom:12px">${esc(c.descricao)}</p>` : ""}
-    ${(c.comodidades || []).length ? `<h4 class="mh">O que tem no chalé</h4><div class="amen" style="margin-bottom:18px">${c.comodidades.map((a) => `<span>${esc(a)}</span>`).join("")}</div>` : ""}
+    ${comodidadesHtml(c)}
     ${periodos(c)}
     <div class="card-foot"><div class="price"><small>${seasonsOf(c).length ? "a partir de" : "diária"}</small><b>${brl(minPreco(c))}</b></div><button class="btn btn-sun" data-book="${esc(c.id)}">Reservar este chalé</button></div>
     ${video}`;

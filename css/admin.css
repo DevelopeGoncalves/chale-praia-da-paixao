@@ -150,5 +150,14 @@ code { background: var(--areia-2); padding: 1px 6px; border-radius: 6px; }
 .mini.off { opacity: 0.55; }
 .warnline { color: var(--hibisco) !important; font-weight: 800 !important; }
 
+/* editor de destaques e categorias */
+.ed-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.ed-row { display: grid; grid-template-columns: minmax(120px, 170px) 1fr 34px; gap: 8px; align-items: center; }
+.ed-row select, .ed-row input, .ed-cat textarea { padding: 9px 11px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font: inherit; min-width: 0; width: 100%; }
+.ed-cat { display: grid; gap: 6px; padding: 10px; border: 2px dashed var(--line); border-radius: 14px; }
+.ed-cat textarea { min-height: 84px; resize: vertical; }
+.check-line { display: flex; gap: 8px; align-items: center; font-weight: 800; margin-bottom: 14px; cursor: pointer; }
+@media (max-width: 560px) { .ed-row { grid-template-columns: 1fr 34px; } .ed-row select { grid-column: 1 / -1; } }
+
 /* o padding global de "section" (site público) não vale no painel */
 .adm-main section { padding: 0; }
