@@ -56,8 +56,8 @@ function Header() {
 
 // ------------------------------------------------------------------ capa com fotos em rodízio
 const CAPAS = [
-  { src: "/assets/capa-frente.jpg", alt: "Frente dos chalés da Pousada Encanto do Sol ao entardecer" },
-  { src: "/assets/capa-fundos.jpg", alt: "Parte de trás dos chalés, com calçada iluminada e jardim" },
+  { src: "/assets/capa-frente-2.jpg", alt: "Frente dos chalés da Pousada Encanto do Sol ao entardecer" },
+  { src: "/assets/capa-fundos-2.jpg", alt: "Parte de trás dos chalés, com calçada e jardim ao entardecer" },
 ];
 function HeroSlides() {
   const [cur, setCur] = useState(0);
