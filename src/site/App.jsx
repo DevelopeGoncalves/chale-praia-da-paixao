@@ -56,8 +56,9 @@ function Header() {
 
 // ------------------------------------------------------------------ capa com fotos em rodízio
 const CAPAS = [
-  { src: "/assets/capa-frente-2.jpg", alt: "Frente dos chalés da Pousada Encanto do Sol ao entardecer" },
-  { src: "/assets/capa-fundos-2.jpg", alt: "Parte de trás dos chalés, com calçada e jardim ao entardecer" },
+  { src: "/assets/capa-pousada-1.jpg", pos: "50% 40%", alt: "Fachada dos chalés coloridos da Pousada Encanto do Sol" },
+  { src: "/assets/capa-pousada-2.jpg", pos: "50% 25%", alt: "Chalés da pousada com calçada e área ao redor" },
+  { src: "/assets/capa-pousada-3.jpg", pos: "50% 40%", alt: "Fileira de chalés coloridos vista de lado" },
 ];
 function HeroSlides() {
   const [cur, setCur] = useState(0);
@@ -87,7 +88,7 @@ function HeroSlides() {
       onPointerCancel={() => (start.current = null)}
     >
       {CAPAS.map((c, k) => (
-        <img key={c.src} className={k === cur ? "on" : ""} src={c.src} alt={c.alt} width="1400" height="788" fetchPriority={k ? "auto" : "high"} loading={k ? "lazy" : "eager"} />
+        <img key={c.src} className={k === cur ? "on" : ""} src={c.src} alt={c.alt} style={{ objectPosition: c.pos }} fetchPriority={k ? "auto" : "high"} loading={k ? "lazy" : "eager"} />
       ))}
       <div className="dots">
         {CAPAS.map((_, k) => (
