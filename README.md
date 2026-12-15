@@ -87,3 +87,11 @@ npm run migrar -- --so-reservas
 ## Limites do plano grátis do Supabase
 - Projeto grátis **pausa após 7 dias sem nenhum acesso** (o site com visitas já conta como acesso).
 - Proteção contra senhas vazadas (HaveIBeenPwned) só no plano Pro.
+
+## Publicação no GitHub Pages (domínio do Registro.br)
+O site é publicado por `.github/workflows/pages.yml` a cada envio para o `main` (roda `npm run build` e publica `dist/`).
+1. Repositório **público** (Settings → General → Danger Zone → Change visibility). O Pages grátis exige isso.
+2. **Settings → Pages → Build and deployment → Source: GitHub Actions.**
+3. Em Pages → **Custom domain**: `pousadaencantodosol.com.br` (o arquivo `public/CNAME` já informa isso). Marque **Enforce HTTPS** quando liberar.
+4. DNS no Registro.br (zona do domínio): 4 registros **A** para o domínio sem nome (`@`): `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`; e um **CNAME** `www` apontando para `developegoncalves.github.io`. Apague os registros antigos do Netlify.
+5. Os cabeçalhos de segurança do `netlify.toml` não existem no Pages: a regra de conteúdo (CSP) agora é embutida nas páginas pelo `vite.config.js`. `X-Frame-Options`/HSTS não dá para definir; o Pages já força HTTPS.
