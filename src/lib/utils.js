@@ -180,3 +180,19 @@ export function camasTexto(c) {
   if (b) p.push(`${b} ${a ? "" : b > 1 ? "camas " : "cama "}de solteiro`.replace("  ", " "));
   return p.join(" + ");
 }
+
+/** Lê dinheiro digitado do jeito brasileiro: "2400", "2.400,50", "R$ 2.400", "2400,5", "2400.50". Vazio = 0; inválido = NaN */
+export function parseMoney(v) {
+  let s = String(v ?? "").replace(/[^\d.,-]/g, "").trim();
+  if (!s) return 0;
+  const c = s.lastIndexOf(",");
+  const d = s.lastIndexOf(".");
+  if (c >= 0 && d >= 0) s = c > d ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+  else if (c >= 0) s = s.replace(/\./g, "").replace(",", ".");
+  else if (d >= 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ""); // 2.400 = dois mil e quatrocentos
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+}
+
+/** Número -> texto para o campo: 2400 -> "2400,00" */
+export const moneyStr = (n) => (Number(n) || 0).toFixed(2).replace(".", ",");

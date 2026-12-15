@@ -172,6 +172,21 @@ export async function adminCreateReserva(sb, r) {
   return data.id;
 }
 
+/** Edita uma reserva/bloqueio já lançado (datas, chalé, hóspedes, valores, observações) */
+export async function updateReserva(sb, r, d) {
+  const patch = {
+    chale_id: d.chaleId, chale_nome: d.chaleNome, check_in: d.checkIn, check_out: d.checkOut, noites: d.noites,
+    hospedes: d.hospedes || 0, adultos: d.adultos ?? d.hospedes ?? 0, criancas: d.criancas || [], pets: !!d.pets,
+    nome: d.nome || "", telefone: d.telefone || "", obs: d.obs || "", total: d.total || 0,
+  };
+  // só envia a entrada quando mudou: assim a edição funciona mesmo antes de rodar a migração da entrada
+  if (Math.round(Number(d.entrada || 0) * 100) !== Math.round(Number(r.entrada || 0) * 100)) patch.entrada = Number(d.entrada || 0);
+  const { error } = await sb.from("reservas").update(patch).eq("id", r.id);
+  if (error && /entrada/i.test(error.message || "") && /column|schema cache/i.test(error.message || ""))
+    throw new Error("O banco ainda não tem o campo de entrada. Rode a migração 20261215000001_entrada.sql no Supabase.");
+  traduzConflito(error);
+}
+
 /** Registra o valor da entrada (sinal) já recebido. O restante é total - entrada. */
 export async function setReservaEntrada(sb, r, valor) {
   const v = Math.round(Number(valor) * 100) / 100;

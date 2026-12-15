@@ -87,12 +87,14 @@ function ResCard({ r, ctx }) {
       <div><b>{r.chaleNome}</b><small>{dateBR(r.checkIn)} → {dateBR(r.checkOut)} · {r.noites} noite{r.noites > 1 ? "s" : ""}</small></div>
       <div>
         <b>{r.status === "bloqueio" ? "—" : brl(r.total)}</b>
+        {(r.status === "pendente" || r.status === "confirmada") && !(Number(r.total) > 0) && <small className="warnline">⚠ valor zerado — toque em Editar</small>}
         {pagamentoTexto(r) && <small className={restanteDe(r) === 0 ? "okline" : "payline"}>{pagamentoTexto(r)}</small>}
         {div !== null && <small className="warnline">⚠ pela tabela seria {brl(div)}</small>}
         <span className={`st st-${r.status}`}>{STATUS[r.status] || r.status}</span>
       </div>
       <div className="acts">
         <IB ic="list" title="Detalhes" onClick={() => acoes.detalhe(r)} />
+        <IB ic="edit" title="Editar" onClick={() => acoes.editar(r)} />
         {r.telefone && r.status !== "bloqueio" && (
           <a className="ib wa" title="WhatsApp" aria-label="WhatsApp" target="_blank" rel="noopener" href={waLink(r.telefone, waMsg(r))}><Icon name="chat" size={17} /></a>
         )}

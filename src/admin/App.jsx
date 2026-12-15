@@ -266,6 +266,7 @@ function Shell({ user }) {
   // ações sobre reservas (usadas nas abas e nos modais)
   const acoes = {
     detalhe: (r) => setModal({ tipo: "detalhe", id: r.id }),
+    editar: (r) => setModal({ tipo: "editar", id: r.id }),
     nova: (pre = {}) => (chales.length ? setModal({ tipo: "nova", ...pre }) : toast("Cadastre um chalé primeiro.", "warn")),
     status: async (r, status) => {
       if (status !== "cancelada" && r.status === "cancelada") {
@@ -306,6 +307,7 @@ function Shell({ user }) {
 
   const ctx = { sb, user, chales, reservas, loadChales, loadReservas, acoes, filtro, setFiltro, irPara };
   const detalhe = modal?.tipo === "detalhe" ? reservas.find((r) => r.id === modal.id) : null;
+  const editando = modal?.tipo === "editar" ? reservas.find((r) => r.id === modal.id) : null;
 
   return (
     <div>
@@ -344,6 +346,7 @@ function Shell({ user }) {
 
       {detalhe && <DetalheReserva r={detalhe} ctx={ctx} onClose={() => setModal(null)} />}
       {modal?.tipo === "nova" && <NovaReserva pre={modal} ctx={ctx} onClose={() => setModal(null)} />}
+      {editando && <NovaReserva key={editando.id} edit={editando} ctx={ctx} onClose={() => setModal(null)} />}
       {modal?.tipo === "senha" && <TrocarSenha user={user} onClose={() => setModal(null)} />}
       {modal?.tipo === "push" && (
         <Modal open onClose={() => setModal(null)} title="Notificações">
