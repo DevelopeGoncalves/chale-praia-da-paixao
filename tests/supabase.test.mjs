@@ -160,6 +160,14 @@ describe("administrador", () => {
     const re = await sb.from("reservas").update({ status: "pendente" }).eq("id", r.id);
     assert.equal(re.error?.code, "23P01", "o banco impede a sobreposição");
   });
+  test("registra a entrada (sinal) e o banco não deixa passar do valor total", async () => {
+    const sb = contas.admin.sb;
+    const { data: r } = await sb.from("reservas").select("*").eq("chale_id", chale.id).eq("check_in", D0).single();
+    const ok = await sb.from("reservas").update({ entrada: Number(r.total) / 2 }).eq("id", r.id);
+    assert.equal(ok.error, null, ok.error?.message);
+    const ruim = await sb.from("reservas").update({ entrada: Number(r.total) + 1 }).eq("id", r.id);
+    assert.ok(ruim.error, "entrada acima do total deveria ser recusada");
+  });
   test("edita chalé", async () => {
     const { error } = await contas.admin.sb.from("chales").update({ descricao: "editado no teste" }).eq("id", chale.id);
     assert.equal(error, null);

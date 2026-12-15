@@ -2,7 +2,7 @@ import { useState } from "react";
 import { guestSummary } from "../lib/guests.js";
 import { MONTHS, WEEKDAYS, addDays, brl, dateBR, dateShort, iso, nightsBetween, today, waLink } from "../lib/utils.js";
 import Icon from "../components/Icon.jsx";
-import { STATUS, valorDivergente, waMsg } from "./comum.js";
+import { pagamentoTexto, restanteDe, STATUS, valorDivergente, waMsg } from "./comum.js";
 import PushBox from "./PushBox.jsx";
 
 const IB = ({ ic, title, cls = "", onClick }) => (
@@ -87,6 +87,7 @@ function ResCard({ r, ctx }) {
       <div><b>{r.chaleNome}</b><small>{dateBR(r.checkIn)} → {dateBR(r.checkOut)} · {r.noites} noite{r.noites > 1 ? "s" : ""}</small></div>
       <div>
         <b>{r.status === "bloqueio" ? "—" : brl(r.total)}</b>
+        {pagamentoTexto(r) && <small className={restanteDe(r) === 0 ? "okline" : "payline"}>{pagamentoTexto(r)}</small>}
         {div !== null && <small className="warnline">⚠ pela tabela seria {brl(div)}</small>}
         <span className={`st st-${r.status}`}>{STATUS[r.status] || r.status}</span>
       </div>

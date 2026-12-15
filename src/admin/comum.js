@@ -7,12 +7,22 @@ export const STATUS = { pendente: "Pendente", confirmada: "Confirmada", cancelad
 export const senhaFraca = (s) => s.length < 8 || !/[a-zA-Z]/.test(s) || !/[0-9]/.test(s);
 export const SENHA_REGRA = "A senha precisa ter pelo menos 8 caracteres, com letras e números.";
 
+/** Quanto ainda falta pagar (total - entrada) */
+export const restanteDe = (r) => Math.max(0, Math.round((Number(r.total || 0) - Number(r.entrada || 0)) * 100) / 100);
+
+/** Linha curta para a lista: "Entrada R$ 250,00 · Restante R$ 250,00" (vazio para bloqueio/cancelada/sem valor) */
+export function pagamentoTexto(r) {
+  if (r.status === "bloqueio" || r.status === "cancelada" || !(Number(r.total) > 0)) return null;
+  const rest = restanteDe(r);
+  return rest === 0 ? "✔ Pago por completo" : `Entrada ${brl(r.entrada || 0)} · Restante ${brl(rest)}`;
+}
+
 /** Mensagem pronta de WhatsApp para o hóspede, conforme o status */
 export function waMsg(r) {
   const nome = (r.nome || "").split(" ")[0];
   const base = `Olá, ${nome}! Aqui é da ${SITE.nome}.`;
   const dados = `${r.chaleNome}, de ${dateBR(r.checkIn)} a ${dateBR(r.checkOut)} (${r.noites} noite${r.noites > 1 ? "s" : ""}), total ${brl(r.total)}`;
-  if (r.status === "confirmada") return `${base} Sua reserva está *confirmada*! 🌴\n${dados}.\nCheck-in a partir das ${SITE.checkInHora} e check-out até as ${SITE.checkOutHora}. Mal podemos esperar por você!`;
+  if (r.status === "confirmada") return `${base} Sua reserva está *confirmada*! 🌴\n${dados}.\nCheck-in a partir das ${SITE.checkInHora} e check-out até as ${SITE.checkOutHora}. ${Number(r.entrada) > 0 ? `\nEntrada recebida: ${brl(r.entrada)}. ${restanteDe(r) > 0 ? `Restante: ${brl(restanteDe(r))}.` : "Pagamento completo!"}` : ""}\nMal podemos esperar por você!`;
   if (r.status === "cancelada") return `${base} Sua reserva (${dados}) foi cancelada. Qualquer dúvida, estamos à disposição.`;
   const sinal = brl((r.total * SITE.sinalPercent) / 100);
   return `${base} Recebemos sua pré-reserva:\n${dados}.\nPara confirmar, solicitamos um sinal de ${SITE.sinalPercent}% (${sinal}). Posso te passar os dados para o pagamento?`;

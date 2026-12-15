@@ -281,6 +281,15 @@ function Shell({ user }) {
         toast(e.message, "err");
       }
     },
+    entrada: async (r, valor) => {
+      try {
+        await DB.setReservaEntrada(sb, r, valor);
+        toast("Entrada registrada!");
+        loadReservas();
+      } catch (e) {
+        toast(e.message, "err");
+      }
+    },
     cancelar: (r) => confirm(`Cancelar a reserva de ${r.nome}? As datas serão liberadas no site.`) && acoes.status(r, "cancelada"),
     excluir: async (r) => {
       if (!confirm(`Excluir DEFINITIVAMENTE ${r.status === "bloqueio" ? "este bloqueio" : "a reserva de " + r.nome}?`)) return;

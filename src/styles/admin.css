@@ -149,6 +149,11 @@ code { background: var(--areia-2); padding: 1px 6px; border-radius: 6px; }
 .checks label { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
 .mini.off { opacity: 0.55; }
 .warnline { color: var(--hibisco) !important; font-weight: 800 !important; }
+.payline { color: var(--telha) !important; font-weight: 800 !important; }
+.okline { color: var(--palmeira) !important; font-weight: 800 !important; }
+.pay-box { display: grid; gap: 8px; margin: 12px 0 16px; padding: 12px 14px; border: 2px dashed var(--line); border-radius: 14px; background: #fff; }
+.pay-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pay-row input { flex: 1; min-width: 120px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font: inherit; }
 
 /* editor de destaques e categorias */
 .ed-list { display: grid; gap: 8px; margin-bottom: 8px; }

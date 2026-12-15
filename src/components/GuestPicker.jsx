@@ -17,7 +17,8 @@ export const guestsValor = (g, showPets = true) => ({
  * value = { adultos, idades: [n|null], pets }
  * max = máximo de pessoas · maxKids = máximo de crianças · maxAge = idade máxima de criança
  */
-export default function GuestPicker({ value, onChange, max = 2, maxKids = null, maxAge = 17, showPets = true }) {
+export default function GuestPicker({ value, onChange, max = 2, maxKids = null, maxAge = 17, showPets = true, limite = null }) {
+  // limite = { max, kids }: só informativo (modo painel, que não trava no limite do chalé)
   const kidsMax = Math.max(0, Math.min(maxKids ?? max - 1, max - 1));
   const { adultos, idades, pets } = value;
   const total = adultos + idades.length;
@@ -59,7 +60,8 @@ export default function GuestPicker({ value, onChange, max = 2, maxKids = null, 
         <div>
           <b>Crianças</b>
           <small>
-            0 a {maxAge} anos{kidsMax > 0 ? ` · até ${kidsMax} neste chalé` : " · não aceitas neste chalé"}
+            0 a {maxAge} anos
+            {limite ? ` · limite do chalé: ${limite.kids}` : kidsMax > 0 ? ` · até ${kidsMax} neste chalé` : " · não aceitas neste chalé"}
             {maxAge < 17 ? ` · a partir de ${maxAge + 1} anos conta como adulto` : ""}
           </small>
         </div>
@@ -101,7 +103,7 @@ export default function GuestPicker({ value, onChange, max = 2, maxKids = null, 
         </label>
       )}
       <p className="g-note">
-        Total: <b>{total}</b> hóspede{total > 1 ? "s" : ""} · máximo de {max} neste chalé
+        Total: <b>{total}</b> hóspede{total > 1 ? "s" : ""} · {limite ? `limite do chalé: ${limite.max}` : `máximo de ${max} neste chalé`}
       </p>
     </div>
   );

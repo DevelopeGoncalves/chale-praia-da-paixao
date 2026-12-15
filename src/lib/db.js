@@ -18,7 +18,7 @@ export const chaleDoBanco = (r) => ({
 export const reservaDoBanco = (r) => ({
   id: r.id, chaleId: r.chale_id, chaleNome: r.chale_nome, checkIn: r.check_in, checkOut: r.check_out, noites: r.noites,
   hospedes: r.hospedes, adultos: r.adultos, criancas: r.criancas || [], pets: r.pets, nome: r.nome, telefone: r.telefone,
-  email: r.email, obs: r.obs, total: Number(r.total), status: r.status, origem: r.origem, criadoEm: r.criado_em,
+  email: r.email, obs: r.obs, total: Number(r.total), entrada: Number(r.entrada || 0), status: r.status, origem: r.origem, criadoEm: r.criado_em,
 });
 
 const ordenarChales = (list) => list.sort((a, b) => (a.ordem ?? 99) - (b.ordem ?? 99) || a.nome.localeCompare(b.nome));
@@ -163,11 +163,24 @@ export async function adminCreateReserva(sb, r) {
       chale_id: r.chaleId, chale_nome: r.chaleNome, check_in: r.checkIn, check_out: r.checkOut, noites: r.noites,
       hospedes: r.hospedes || 0, adultos: r.adultos ?? r.hospedes ?? 0, criancas: r.criancas || [], pets: !!r.pets,
       nome: r.nome || "", telefone: r.telefone || "", email: r.email || "", obs: r.obs || "", total: r.total || 0, status: r.status, origem: "admin",
+      // só envia quando há entrada: assim o painel continua salvando mesmo antes de rodar a migração do banco
+      ...(Number(r.entrada) > 0 ? { entrada: Number(r.entrada) } : {}),
     })
     .select("id")
     .single();
   traduzConflito(error);
   return data.id;
+}
+
+/** Registra o valor da entrada (sinal) já recebido. O restante é total - entrada. */
+export async function setReservaEntrada(sb, r, valor) {
+  const v = Math.round(Number(valor) * 100) / 100;
+  if (!(v >= 0)) throw new Error("Informe um valor válido para a entrada.");
+  if (v > Number(r.total || 0) + 0.001) throw new Error("A entrada não pode ser maior que o valor total.");
+  const { error } = await sb.from("reservas").update({ entrada: v }).eq("id", r.id);
+  if (error && /entrada/i.test(error.message || "") && /column|schema cache/i.test(error.message || ""))
+    throw new Error("O banco ainda não tem o campo de entrada. Rode a migração 20261215000001_entrada.sql no Supabase.");
+  falha(error);
 }
 
 export async function setReservaStatus(sb, r, status) {

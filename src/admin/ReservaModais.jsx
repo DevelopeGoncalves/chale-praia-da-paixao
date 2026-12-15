@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import * as DB from "../lib/db.js";
-import { guestSummary, kidsLimit, maxAgeOf } from "../lib/guests.js";
+import { SITE } from "../lib/config.js";
+import { guestSummary, kidsLimit } from "../lib/guests.js";
 import { addDays, brl, dateBR, findConflict, maskPhone, nightsBetween, priceBreakdown, today, waLink } from "../lib/utils.js";
 import GuestPicker, { guestsInicial, guestsValor } from "../components/GuestPicker.jsx";
 import Icon from "../components/Icon.jsx";
 import Modal from "../components/Modal.jsx";
 import { useToast } from "../components/Toast.jsx";
-import { STATUS, valorDivergente, waMsg } from "./comum.js";
+import { restanteDe, STATUS, valorDivergente, waMsg } from "./comum.js";
 
 export function DetalheReserva({ r, ctx, onClose }) {
   const { acoes, chales } = ctx;
@@ -19,6 +20,9 @@ export function DetalheReserva({ r, ctx, onClose }) {
       </>
     ) : null;
   const criada = r.criadoEm ? new Date(r.criadoEm).toLocaleString("pt-BR") : "";
+  const pagavel = (r.status === "pendente" || r.status === "confirmada") && Number(r.total) > 0;
+  const [ent, setEnt] = useState(r.entrada ? String(r.entrada) : "");
+  const restDigitado = Math.max(0, Math.round((Number(r.total || 0) - (Number(ent) || 0)) * 100) / 100);
   return (
     <Modal open onClose={onClose} title={r.nome || "Bloqueio"}>
       <span className={`st st-${r.status}`}>{STATUS[r.status] || r.status}</span>
@@ -30,6 +34,8 @@ export function DetalheReserva({ r, ctx, onClose }) {
         {row("Hóspedes", r.hospedes || "")}
         {row("Composição", guestSummary(r))}
         {row("Total", r.status === "bloqueio" ? "" : brl(r.total))}
+        {pagavel && row("Entrada recebida", brl(r.entrada || 0))}
+        {pagavel && row("Restante", restanteDe(r) === 0 ? "✔ Pago por completo" : brl(restanteDe(r)))}
         {row("Confira", div !== null ? `⚠ Pela tabela de preços atual o total seria ${brl(div)}` : "")}
         {row("Telefone", r.telefone)}
         {row("E-mail", r.email)}
@@ -37,6 +43,18 @@ export function DetalheReserva({ r, ctx, onClose }) {
         {row("Origem", r.origem === "admin" ? "Lançada no painel" : "Site")}
         {row("Criada em", criada)}
       </dl>
+      {pagavel && (
+        <div className="pay-box">
+          <label htmlFor="entradaVal"><b>Entrada recebida (R$)</b></label>
+          <div className="pay-row">
+            <input id="entradaVal" type="number" min="0" step="0.01" inputMode="decimal" value={ent} onChange={(e) => setEnt(e.target.value)} placeholder="0,00" />
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEnt(((Number(r.total) * SITE.sinalPercent) / 100).toFixed(2))}>{SITE.sinalPercent}%</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEnt(Number(r.total).toFixed(2))}>Valor total</button>
+          </div>
+          <span className="hint">Restante a pagar: <b>{brl(restDigitado)}</b></span>
+          <button type="button" className="btn btn-sun btn-sm" onClick={() => acoes.entrada(r, Number(ent) || 0)}>Salvar entrada</button>
+        </div>
+      )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {r.telefone && r.status !== "bloqueio" && (
           <a className="btn btn-palm btn-sm" target="_blank" rel="noopener" href={waLink(r.telefone, waMsg(r))}><Icon name="chat" size={16} /> WhatsApp</a>
@@ -54,7 +72,7 @@ export function NovaReserva({ pre = {}, ctx, onClose }) {
   const { sb, chales, reservas, loadReservas } = ctx;
   const toast = useToast();
   const ci0 = pre.checkIn || today();
-  const [f, setF] = useState({ tipo: "confirmada", chale: pre.chaleId || chales[0].id, in: ci0, out: addDays(ci0, 1), nome: "", tel: "", obs: "", total: "" });
+  const [f, setF] = useState({ tipo: "confirmada", chale: pre.chaleId || chales[0].id, in: ci0, out: addDays(ci0, 1), nome: "", tel: "", obs: "", total: "", entrada: "" });
   const [totalManual, setTotalManual] = useState(false);
   const [guests, setGuests] = useState(() => guestsInicial(2));
   const [erro, setErro] = useState("");
@@ -64,6 +82,12 @@ export function NovaReserva({ pre = {}, ctx, onClose }) {
   const bd = useMemo(() => (c && n > 0 ? priceBreakdown(c, f.in, f.out) : null), [c, n, f.in, f.out]);
   const total = totalManual ? f.total : bd ? bd.total.toFixed(2) : "";
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
+  // no painel o limite do chalé é só um aviso: dá para lançar mais gente (ex.: criança no mesmo quarto)
+  const cap = c?.capacidade || 2;
+  const kl = kidsLimit(c || { capacidade: 2 });
+  const gv = guestsValor(guests);
+  const acima = gv.hospedes > cap || gv.criancas.length > kl;
+  const restanteNova = Math.max(0, (Number(total) || 0) - (Number(f.entrada) || 0));
 
   async function salvar(e) {
     e.preventDefault();
@@ -72,6 +96,7 @@ export function NovaReserva({ pre = {}, ctx, onClose }) {
     if (tipo !== "bloqueio" && f.nome.trim().length < 2) return setErro("Informe o nome do hóspede.");
     const g = guestsValor(guests);
     if (tipo !== "bloqueio" && !g.completo) return setErro("Informe a idade de cada criança.");
+    if (tipo !== "bloqueio" && (Number(f.entrada) || 0) > (Number(total) || 0) + 0.001) return setErro("A entrada não pode ser maior que o valor total.");
     const conflict = findConflict(reservas, c.id, f.in, f.out);
     if (conflict) return setErro(`Período já ocupado por "${conflict.nome || "Bloqueio"}" (${dateBR(conflict.checkIn)} → ${dateBR(conflict.checkOut)}).`);
     setBusy(true);
@@ -82,6 +107,7 @@ export function NovaReserva({ pre = {}, ctx, onClose }) {
         telefone: f.tel.trim(),
         ...(tipo === "bloqueio" ? { hospedes: 0, adultos: 0, criancas: [], pets: false } : { hospedes: g.hospedes, adultos: g.adultos, criancas: g.criancas, pets: g.pets }),
         total: tipo === "bloqueio" ? 0 : Number(total) || 0, obs: f.obs.trim(),
+        entrada: tipo === "bloqueio" ? 0 : Number(f.entrada) || 0,
       });
       toast("Salvo!");
       loadReservas();
@@ -123,12 +149,22 @@ export function NovaReserva({ pre = {}, ctx, onClose }) {
             </div>
             <div className="field">
               <label>Hóspedes</label>
-              <GuestPicker value={guests} onChange={setGuests} max={c?.capacidade || 2} maxKids={kidsLimit(c || { capacidade: 2 })} maxAge={maxAgeOf(c)} />
+              <GuestPicker value={guests} onChange={setGuests} max={20} maxKids={10} maxAge={17} limite={{ max: cap, kids: kl }} />
+              {acima && <span className="warnline">⚠ Acima do limite do chalé ({cap} pessoas, até {kl} criança{kl === 1 ? "" : "s"}). Você pode salvar mesmo assim.</span>}
             </div>
             <div className="field">
               <label>Valor total (R$)</label>
               <input type="number" min="0" step="0.01" value={total} onChange={(e) => { setTotalManual(true); set({ total: e.target.value }); }} />
               <span className="hint">{bd ? `${bd.groups.map((g) => `${g.noites} × ${brl(g.preco)}`).join(" + ")} = ${brl(bd.total)}` : ""}</span>
+            </div>
+            <div className="field">
+              <label htmlFor="novaEntrada">Entrada recebida (R$) <span className="hint">(opcional)</span></label>
+              <div className="pay-row">
+                <input id="novaEntrada" type="number" min="0" step="0.01" inputMode="decimal" value={f.entrada} placeholder="0,00" onChange={(e) => set({ entrada: e.target.value })} />
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ entrada: (((Number(total) || 0) * SITE.sinalPercent) / 100).toFixed(2) })}>{SITE.sinalPercent}%</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ entrada: (Number(total) || 0).toFixed(2) })}>Valor total</button>
+              </div>
+              <span className="hint">Restante a pagar: <b>{brl(restanteNova)}</b></span>
             </div>
           </div>
         )}
